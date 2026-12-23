@@ -1,0 +1,130 @@
+{{define "calendar"}}
+<section class="panel deadline-panel">
+<div class="deadline-heading">
+<h2>Дедлайны и свободное время</h2>
+<small>Местное время · {{input .Now}}</small>
+</div>
+{{if .Message}}<p class="bad" role="alert">{{.Message}}</p>{{end}}
+{{with .Calendar}}
+<div class="schedule-toolbar">
+<nav class="schedule-nav" aria-label="Период календаря">
+<a href="{{.TodayURL}}"{{if .Today}} aria-current="page"{{end}}>Сегодня</a>
+<a href="{{.WeekURL}}"{{if not .SingleDay}} aria-current="page"{{end}}>Неделя</a>
+</nav>
+<p class="schedule-period">{{if .SingleDay}}{{day .First}}{{else}}{{.First.Format "02/01/2006"}} — {{.Last.Format "02/01/2006"}}{{end}}</p>
+</div>
+{{with $.Editor}}
+<dialog open id="calendar-editor" class="calendar-editor" aria-labelledby="calendar-editor-title">
+<h3 id="calendar-editor-title">{{.Heading}}</h3>
+{{if .Message}}<p class="bad" role="alert">{{.Message}}</p>{{end}}
+{{if eq .Kind "add"}}
+<p>{{.SlotLabel}}</p>
+<nav class="schedule-nav" aria-label="Добавить в календарь">
+<a href="{{$.CalendarURL}}&amp;edit=task&amp;slot={{.Slot}}#calendar-editor">Задачу</a>
+<a href="{{$.CalendarURL}}&amp;edit=window&amp;slot={{.Slot}}#calendar-editor">Свободное окно</a>
+</nav>
+{{else if eq .Kind "choose-window"}}
+<ul class="list">
+{{range .Choices}}
+<li>
+{{if .RuleID}}
+<a href="{{weeklyURL $.FormURL .RuleID .Date}}">{{input .Start}} — {{input .End}}</a>
+<small>Еженедельное окно · правки в режиме «Форма»</small>
+{{else}}
+<a href="{{$.CalendarURL}}&amp;edit=window&amp;id={{.ID}}#calendar-editor">{{input .Start}} — {{input .End}}</a>
+{{end}}
+</li>
+{{end}}
+</ul>
+{{else}}
+<p class="hint" id="date-format">Формат даты и времени — ДД/ММ/ГГГГ ЧЧ:ММ.</p>
+<form class="form" method="post" action="{{$.ChangeURL}}#calendar-editor">
+<input type="hidden" name="revision" value="{{$.Revision}}">
+{{if .HasID}}<input type="hidden" name="id" value="{{.ID}}">{{end}}
+{{if eq .Kind "task"}}
+{{template "task-fields" .Task}}
+<button class="primary" name="action" value="save-task">Сохранить задачу</button>
+{{if .HasID}}{{template "remove-task-button"}}{{end}}
+{{else}}
+{{if not .HasID}}
+<input type="hidden" name="slot" value="{{.Slot}}">
+<p class="task-form-message">Новое окно должно помещаться в выбранную ячейку календаря.</p>
+{{end}}
+{{template "window-fields" .Window}}
+<button class="primary" name="action" value="save-window">Сохранить интервал</button>
+{{end}}
+</form>
+{{end}}
+<a href="{{$.CalendarURL}}" id="calendar-editor-cancel">Отмена</a>
+</dialog>
+{{end}}
+{{if not .HasDeadlines}}<p class="calendar-empty">На этот период дедлайнов нет.</p>{{end}}
+<label class="show-hours"><input type="checkbox"> Показать все часы</label>
+<div class="deadline-viewport" role="region" aria-label="Календарь по дням и часам" tabindex="0" data-start-hour="{{.InitialHour}}">
+<table class="deadline-table{{if not .SingleDay}} deadline-week{{end}}" aria-label="Дедлайны и свободное время">
+<thead>
+<tr>
+<th scope="col">Время</th>
+{{range .Days}}
+<th scope="col">{{if $.Calendar.SingleDay}}{{weekday .Date}}{{else}}<a href="{{.URL}}">{{weekday .Date}}</a>{{end}}</th>
+{{end}}
+</tr>
+</thead>
+<tbody>
+{{range .Hours}}
+<tr data-hour="{{.Hour}}">
+<th scope="row">{{.Label}}</th>
+{{range .Cells}}
+<td id="slot-{{.Slot}}"{{if .AddURL}} class="calendar-cell"{{end}}>
+{{if .AddURL}}<a class="calendar-add" href="{{.AddURL}}" aria-label="Добавить в календарь на {{.Slot}}"></a>{{end}}
+{{with .FreeTime}}
+<ul class="calendar-availability">
+{{range .}}<li><span class="slot-time">{{.Label}}</span><a href="{{.EditURL}}">Свободно</a>{{if .RecurrenceLabel}}<small>{{.RecurrenceLabel}}</small>{{end}}</li>{{end}}
+</ul>
+{{end}}
+{{range .Deadlines}}
+<div class="deadline-card{{if .Overdue}} is-overdue{{end}}">
+<time datetime="{{.Deadline.Format "2006-01-02T15:04:05Z07:00"}}">{{.Deadline.Format "15:04"}}</time>
+<a class="deadline-edit" href="{{$.CalendarURL}}&amp;edit=task&amp;id={{.ID}}#calendar-editor">{{.Title}}</a>
+<dialog class="calendar-editor task-preview" aria-labelledby="preview-{{.ID}}">
+<div class="preview-content">
+{{if .Category}}<span class="preview-category">{{.Category}}</span>{{end}}
+<h3 id="preview-{{.ID}}">{{.Title}}</h3>
+<div class="preview-date">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 11h18"/></svg>
+<span>Дедлайн</span><time>{{input .Deadline}}</time>
+</div>
+<div class="preview-numbers"><span>В плане</span><b>{{.Planned}} из {{.Remaining}} мин</b></div>
+<progress class="planned" value="{{.Planned}}" max="{{.Remaining}}" aria-label="Запланировано минут"></progress>
+{{$left := (.Deadline.Sub $.Now).Minutes}}
+<div class="preview-state{{if or .Missing (lt $left 15.0)}} warning{{end}}" data-due="{{.Deadline.Unix}}" aria-live="polite">{{if .Overdue}}Просрочено{{else if lt $left 15.0}}До дедлайна осталось {{printf "%.0f" $left}} мин{{else if .Missing}}Не хватает {{.Missing}} мин до дедлайна{{else}}Запланировано целиком{{end}}</div>
+</div>
+<div class="preview-tools">
+<a href="{{$.CalendarURL}}&amp;edit=task&amp;id={{.ID}}#calendar-editor" title="Изменить задачу" aria-label="Изменить задачу">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 16 17 3l4 4L8 20l-5 1zM14 6l4 4"/></svg>
+</a>
+<form method="post" action="{{$.ChangeURL}}">
+<input type="hidden" name="revision" value="{{$.Revision}}">
+<input type="hidden" name="id" value="{{.ID}}">
+{{template "remove-task-button"}}
+</form>
+<button type="button" class="close-preview" title="Закрыть" aria-label="Закрыть">×</button>
+</div>
+</dialog>
+</div>
+{{end}}
+</td>
+{{end}}
+</tr>
+{{end}}
+</tbody>
+</table>
+</div>
+<nav class="schedule-nav week-links" aria-label="Навигация по календарю">
+{{if .Previous}}<a href="{{.Previous}}">{{if .SingleDay}}‹ Предыдущий день{{else}}‹ Предыдущая{{end}}</a>{{end}}
+{{if and .CurrentWeek (not .SingleDay)}}<a href="{{.CurrentWeek}}">Текущая неделя</a>{{end}}
+{{if .Next}}<a href="{{.Next}}">{{if .SingleDay}}Следующий день ›{{else}}Следующая ›{{end}}</a>{{end}}
+</nav>
+{{end}}
+</section>
+{{end}}

@@ -122,7 +122,11 @@ func (s *store) registerClassroom(mux *http.ServeMux, writePage func(http.Respon
 	c := s.classroom
 	render := func(w http.ResponseWriter, view classroomView, status int, message string) {
 		w.Header().Set("Referrer-Policy", "no-referrer")
-		writePage(w, status, page{Now: s.localMinute(), FormURL: "/", CalendarURL: "/?mode=calendar", Classroom: &view, Message: message})
+		now := s.localMinute()
+		defaults := defaultTask(now)
+		data := page{Now: now, FormURL: "/", CalendarURL: "/?mode=calendar", Classroom: &view, Message: message,
+			AddTask: defaults}
+		writePage(w, status, data)
 	}
 	mux.HandleFunc("GET /classroom", func(w http.ResponseWriter, r *http.Request) {
 		view := classroomView{Configured: c != nil}
@@ -137,7 +141,11 @@ func (s *store) registerClassroom(mux *http.ServeMux, writePage func(http.Respon
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
 		defer cancel()
-		token := c.access(r.WithContext(ctx), false)
+		token, err := c.access(r.WithContext(ctx))
+		if err != nil {
+			render(w, view, http.StatusBadGateway, err.Error())
+			return
+		}
 		view.Connected = token != ""
 		if view.Connected && r.URL.Query().Get("connected") == "1" {
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -160,6 +168,9 @@ func (s *store) registerClassroom(mux *http.ServeMux, writePage func(http.Respon
 			return
 		}
 		view.Courses = courses
+		if view.Course == "" && len(courses) == 1 {
+			view.Course = courses[0].ID
+		}
 		if query.Get("added") == "1" {
 			view.Notice = "Задание добавлено в план."
 		}
@@ -244,7 +255,11 @@ func (s *store) registerClassroom(mux *http.ServeMux, writePage func(http.Respon
 			ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
 			defer cancel()
 			r = r.WithContext(ctx)
-			token := c.access(r, false)
+			token, err := c.access(r)
+			if err != nil {
+				render(w, classroomView{Configured: true}, http.StatusBadGateway, err.Error())
+				return
+			}
 			if token == "" {
 				http.Redirect(w, r, classroomPath, http.StatusSeeOther)
 				return

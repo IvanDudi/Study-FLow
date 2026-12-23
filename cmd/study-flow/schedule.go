@@ -4,6 +4,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"study-flow/internal/planner"
 )
 
 const calendarDate = "2006-01-02"
@@ -76,7 +78,7 @@ type scheduleBlock struct {
 }
 
 func (b scheduleBlock) Minutes() int {
-	return b.Original.minutesInPart(b.Start, b.End)
+	return b.Original.MinutesInPart(b.Start, b.End)
 }
 
 func (s scheduleSelection) view(now time.Time, blocks []block) scheduleView {
@@ -140,7 +142,7 @@ func weekStart(day time.Time) time.Time {
 }
 
 func localDayWindows(day time.Time, location *time.Location) []interval {
-	return mergeWindows(localTimeWindows(day, day.AddDate(0, 0, 1), location))
+	return planner.MergeWindows(localTimeWindows(day, day.AddDate(0, 0, 1), location))
 }
 
 func localTimeWindows(from, until time.Time, location *time.Location) []interval {

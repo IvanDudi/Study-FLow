@@ -218,11 +218,11 @@ func (c *classroomClient) callback(w http.ResponseWriter, r *http.Request) error
 		return formError("Google не выдал разрешение для сохранения входа. Отключи доступ Study Flow в аккаунте Google и подключись снова.")
 	}
 	c.mu.Lock()
-	c.session, c.token = session, token
-	c.mu.Unlock()
+	defer c.mu.Unlock()
 	if err := c.saveSession(token.Refresh, session); err != nil {
 		return formError("Не удалось сохранить подключение Google. Проверь права на папку настроек.")
 	}
+	c.session, c.token = session, token
 	classroomCookie(w, classroomSessionCookie, session, 0)
 	return nil
 }
@@ -246,39 +246,35 @@ func (c *classroomClient) exchange(ctx context.Context, fields url.Values) (goog
 	return token, nil
 }
 
-func (c *classroomClient) access(r *http.Request, disconnect bool) string {
+func (c *classroomClient) access(r *http.Request) (string, error) {
 	cookie, err := r.Cookie(classroomSessionCookie)
 	if err != nil {
-		return ""
+		return "", nil
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if cookie.Value == "" || cookie.Value != c.session {
-		return ""
-	}
-	if disconnect {
-		c.session, c.token = "", googleToken{}
-		return ""
+		return "", nil
 	}
 	if !time.Now().Before(c.token.expires) {
 		if c.token.Refresh == "" {
-			return ""
+			return "", nil
 		}
 		token, err := c.exchange(r.Context(), url.Values{"grant_type": {"refresh_token"}, "refresh_token": {c.token.Refresh}})
 		if err != nil {
-			return ""
+			return "", err
 		}
 		if token.Refresh == "" {
 			token.Refresh = c.token.Refresh
 		}
 		if token.Refresh != c.token.Refresh {
 			if err := c.saveSession(token.Refresh, c.session); err != nil {
-				return ""
+				return "", formError("Не удалось сохранить обновлённое подключение Google.")
 			}
 		}
 		c.token = token
 	}
-	return c.token.Access
+	return c.token.Access, nil
 }
 
 func (c *classroomClient) readJSON(req *http.Request, target any) error {

@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"sort"
 	"time"
+
+	"study-flow/internal/planner"
 )
 
 type calendarView struct {
@@ -115,7 +117,7 @@ func buildCalendar(selection scheduleSelection, now time.Time, activeTasks []out
 }
 
 func (v *calendarView) populateCells(location *time.Location, availability []interval, selection scheduleSelection) int {
-	free := mergeWindows(availability)
+	free := planner.MergeWindows(availability)
 	earliestHour := len(v.Hours)
 	base := selection.url("/")
 	for column, day := range v.Days {
@@ -156,7 +158,7 @@ func (v *calendarView) markRecurring(occurrences []weeklyOccurrence) {
 	for _, occurrence := range occurrences {
 		windows = append(windows, occurrence.Window)
 	}
-	windows = mergeWindows(windows)
+	windows = planner.MergeWindows(windows)
 	for _, hour := range v.Hours {
 		for _, cell := range hour.Cells {
 			for i := range cell.FreeTime {

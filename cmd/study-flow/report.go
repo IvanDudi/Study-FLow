@@ -8,7 +8,15 @@ import (
 	"time"
 )
 
+type reportCategory struct {
+	Name    string
+	Minutes int
+	Percent float64
+}
+
 type weeklyReport struct {
+	Due, Completed, Percent      int
+	Categories                   []reportCategory
 	Now, First, Last             time.Time
 	Previous, Next               string
 	Current                      bool
@@ -65,6 +73,9 @@ func (s *store) weeklyReport(ctx context.Context, date *time.Time) (weeklyReport
 			return weeklyReport{}, err
 		}
 		report.summarize(history)
+		if err := report.breakdown(ctx, tx); err != nil {
+			return weeklyReport{}, err
+		}
 	}
 	return report, tx.Commit()
 }
@@ -81,7 +92,7 @@ func (r *weeklyReport) summarize(history []block) {
 				if !start.Before(end) {
 					continue
 				}
-				part := b.minutesInPart(start, end)
+				part := b.MinutesInPart(start, end)
 				day.Minutes += part
 				minutes += part
 				if start.Equal(b.Start) {
@@ -109,4 +120,56 @@ func (r *weeklyReport) summarize(history []block) {
 		}
 		return cmp.Compare(a.ID, b.ID)
 	})
+}
+
+// Completion is the current status of tasks due in the selected week.
+// Category shares use only minutes attributed to that week.
+func (r *weeklyReport) breakdown(ctx context.Context, tx *sql.Tx) error {
+	minutes := make(map[int]int)
+	for _, task := range r.Tasks {
+		minutes[task.ID] = task.Minutes
+	}
+	totals := make(map[string]int)
+	err := readRows(ctx, tx, "SELECT id, deadline, remaining, category FROM tasks", func(row *sql.Rows) error {
+		var id, remaining int
+		var deadline int64
+		var category string
+		if err := row.Scan(&id, &deadline, &remaining, &category); err != nil {
+			return err
+		}
+		day := civilDay(time.Unix(deadline, 0).In(r.Now.Location()))
+		if !day.Before(r.First) && !day.After(r.Last) {
+			r.Due++
+			if remaining == 0 {
+				r.Completed++
+			}
+		}
+		if n := minutes[id]; n > 0 {
+			if category == "" {
+				category = "Без категории"
+			}
+			totals[category] += n
+			delete(minutes, id)
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	if r.Due > 0 {
+		r.Percent = (100*r.Completed + r.Due/2) / r.Due
+	}
+	for _, n := range minutes {
+		totals["Удалённые задачи"] += n
+	}
+	for name, n := range totals {
+		r.Categories = append(r.Categories, reportCategory{name, n, 100 * float64(n) / float64(r.Minutes)})
+	}
+	slices.SortFunc(r.Categories, func(a, b reportCategory) int {
+		if a.Minutes != b.Minutes {
+			return cmp.Compare(b.Minutes, a.Minutes)
+		}
+		return cmp.Compare(a.Name, b.Name)
+	})
+	return nil
 }

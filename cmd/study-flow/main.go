@@ -3,7 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
-	_ "embed"
+	"embed"
 	"errors"
 	"flag"
 	"fmt"
@@ -17,8 +17,8 @@ import (
 	"time"
 )
 
-//go:embed web/index.html
-var indexHTML string
+//go:embed web
+var webFiles embed.FS
 
 const (
 	dateOnly  = "02/01/2006"
@@ -26,37 +26,39 @@ const (
 )
 
 type page struct {
-	Classroom      *classroomView
-	Now            time.Time
-	Windows        []interval
-	History        []block
-	Schedule       scheduleView
-	Calendar       *calendarView
-	Editor         *calendarEditor
-	ActiveTasks    []outcome
-	CompletedTasks []task
-	Revision       int64
-	Message        string
-	ChangeURL      string
-	FormURL        string
-	CalendarURL    string
-	AddTask        taskDraft
-	AddWindow      windowDraft
-	EditTask       taskDraft
-	EditWindow     windowDraft
-	FailedEditID   int
-	FailedAction   string
-	Weekly         []weeklyRuleView
-	NewWeekly      weeklyDraft
-	NewWeeklyOpen  bool
-	WeeklyMessage  string
-	Pins           []pinStatus
-	HasPinIssues   bool
-	DeficitReasons map[int]deficitReason
-	Preview        previewDraft
-	PreviewURL     string
-	Report         *weeklyReport
-	ReportDate     string
+	Batch                                *listDraft
+	Planned, Missing, Coverage, Imported int
+	Classroom                            *classroomView
+	Now                                  time.Time
+	Windows                              []interval
+	History                              []block
+	Schedule                             scheduleView
+	Calendar                             *calendarView
+	Editor                               *calendarEditor
+	ActiveTasks                          []outcome
+	CompletedTasks                       []task
+	Revision                             int64
+	Message                              string
+	ChangeURL                            string
+	FormURL                              string
+	CalendarURL                          string
+	AddTask                              taskDraft
+	AddWindow                            windowDraft
+	EditTask                             taskDraft
+	EditWindow                           windowDraft
+	FailedEditID                         int
+	FailedAction                         string
+	Weekly                               []weeklyRuleView
+	NewWeekly                            weeklyDraft
+	NewWeeklyOpen                        bool
+	WeeklyMessage                        string
+	Pins                                 []pinStatus
+	HasPinIssues                         bool
+	DeficitReasons                       map[int]deficitReason
+	Preview                              previewDraft
+	PreviewURL                           string
+	Report                               *weeklyReport
+	ReportDate                           string
 }
 
 type taskDraft struct {
@@ -99,7 +101,7 @@ func parseInterval(form url.Values, id int) (interval, error) {
 	if !start.Before(end) {
 		return interval{}, formError("Конец интервала должен быть позже начала")
 	}
-	return interval{id, start, end}, nil
+	return interval{ID: id, Start: start, End: end}, nil
 }
 
 func parseChange(form url.Values) (change, error) {
@@ -188,12 +190,14 @@ func parseChange(form url.Values) (change, error) {
 }
 
 func (s *store) handler() http.Handler {
-	view := template.Must(template.New("index").Funcs(template.FuncMap{
-		"input": func(t time.Time) string { return t.Format(dateInput) },
-		"day": func(t time.Time) string {
-			days := [...]string{"Воскресенье", "Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота"}
-			return days[t.Weekday()] + ", " + t.Format(dateOnly)
-		},
+	weekday := func(t time.Time) string {
+		days := [...]string{"Воскресенье", "Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота"}
+		return days[t.Weekday()]
+	}
+	view := template.Must(template.New("index.html").Funcs(template.FuncMap{
+		"input":   func(t time.Time) string { return t.Format(dateInput) },
+		"weekday": weekday,
+		"day":     func(t time.Time) string { return weekday(t) + ", " + t.Format(dateOnly) },
 		"date": func(t time.Time) string {
 			days := [...]string{"вс", "пн", "вт", "ср", "чт", "пт", "сб"}
 			return days[t.Weekday()] + ", " + t.Format(dateInput)
@@ -210,7 +214,7 @@ func (s *store) handler() http.Handler {
 		"windowFields": windowFields,
 		"weeklyURL":    weeklyFormURL,
 		"civilDate":    showCivilDate,
-	}).Parse(indexHTML))
+	}).ParseFS(webFiles, "web/index.html", "web/templates/*.html"))
 
 	storageError := func(w http.ResponseWriter, err error) {
 		log.Printf("SQLite: %v", err)
@@ -244,14 +248,22 @@ func (s *store) handler() http.Handler {
 		}
 		plan := state.plan()
 		data := page{
-			Now: state.now, Windows: state.windows, History: state.recentBlocks, CompletedTasks: state.recentTasks,
+			AddTask: defaultTask(state.now), Now: state.now, Windows: state.windows, History: state.recentBlocks, CompletedTasks: state.recentTasks,
 			Revision: state.revision, Message: message, ChangeURL: selection.url("/change"),
 			FormURL: formView.url("/"), CalendarURL: calendarMode.url("/"),
 		}
 		for _, result := range plan.Outcomes {
 			if result.Remaining > 0 {
 				data.ActiveTasks = append(data.ActiveTasks, result)
+				data.Planned += result.Planned
+				data.Missing += result.Missing
 			}
+		}
+		if total := data.Planned + data.Missing; total > 0 {
+			data.Coverage = data.Planned * 100 / total
+		}
+		if count, err := strconv.Atoi(r.URL.Query().Get("imported")); err == nil && count > 0 && count <= 50 {
+			data.Imported = count
 		}
 		if selection.calendar {
 			first, days := calendarRange(selection, state.now)
@@ -334,6 +346,17 @@ func (s *store) handler() http.Handler {
 	}
 
 	mux := http.NewServeMux()
+	for _, pattern := range []string{"GET /web/css/{file}", "GET /web/js/{file}"} {
+		mux.Handle(pattern, http.FileServerFS(webFiles))
+	}
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
+		var revision int64
+		if err := s.db.QueryRowContext(r.Context(), "SELECT revision FROM settings WHERE id=1").Scan(&revision); err != nil {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
 		if s.classroom != nil && r.URL.Query().Has("state") {
 			s.classroomCallback(w, r, writePage)
@@ -364,13 +387,14 @@ func (s *store) handler() http.Handler {
 		}
 		writePage(w, status, data)
 	})
+	importList := s.listHandler(writePage)
 	handleForm := func(w http.ResponseWriter, r *http.Request) {
 		// Accept local browser forms, including older browsers without the header.
 		if site := r.Header.Get("Sec-Fetch-Site"); site != "" && site != "same-origin" {
 			http.Error(w, "Запрос должен исходить со страницы Study Flow", http.StatusForbidden)
 			return
 		}
-		r.Body = http.MaxBytesReader(w, r.Body, 8192)
+		r.Body = http.MaxBytesReader(w, r.Body, 96<<10)
 		if err := r.ParseForm(); err != nil {
 			http.Error(w, "Не удалось прочитать форму", http.StatusBadRequest)
 			return
@@ -387,6 +411,10 @@ func (s *store) handler() http.Handler {
 		action := r.PostForm.Get("action")
 		if selection.calendar && action != "save-task" && action != "save-window" && action != "remove-task" {
 			http.Error(w, "Это действие доступно в режиме «Форма».", http.StatusForbidden)
+			return
+		}
+		if !selection.calendar && action == "save-task" && !r.PostForm.Has("id") && len(r.PostForm["title"]) > 1 {
+			importList(w, r)
 			return
 		}
 		revision, err := strconv.ParseInt(r.PostForm.Get("revision"), 10, 64)
@@ -428,6 +456,7 @@ func (s *store) handler() http.Handler {
 	}
 	mux.HandleFunc("POST /change", handleForm)
 	mux.HandleFunc("POST /preview", handleForm)
+	mux.HandleFunc("POST /import/list", importList)
 	s.registerClassroom(mux, writePage)
 	return mux
 }
@@ -450,7 +479,7 @@ func main() {
 		log.Fatalf("Не удалось открыть базу %q: %v", *dbPath, err)
 	}
 	s.classroom, err = loadClassroomClient(os.Getenv("STUDY_FLOW_GOOGLE_CREDENTIALS"), *port)
-	if err != nil {
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		log.Printf("Google Classroom: %v", err)
 	}
 	server := &http.Server{

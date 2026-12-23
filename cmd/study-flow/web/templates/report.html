@@ -1,0 +1,75 @@
+{{define "weekly-report"}}
+<h1>Недельный отчёт</h1>
+
+{{with .Report}}
+<section class="panel report-period">
+<h2>{{.First.Format "02/01/2006"}} — {{.Last.Format "02/01/2006"}}</h2>
+<nav class="schedule-nav" aria-label="Период отчёта">
+{{if .Previous}}<a href="{{.Previous}}">‹ Предыдущая неделя</a>{{end}}
+{{if not .Current}}<a href="/report">Текущая неделя</a>{{end}}
+{{if .Next}}<a href="{{.Next}}">Следующая неделя ›</a>{{end}}
+</nav>
+{{if $.Message}}<p class="hint bad" role="alert">{{$.Message}}</p>{{end}}
+<form class="date-field clock-fields report-date" method="get" action="/report">
+<label for="report-date">Дата в нужной неделе</label>
+<input id="report-date" required type="text" name="date" placeholder="ДД/ММ/ГГГГ" maxlength="10" data-calendar="date" value="{{$.ReportDate}}">
+<button>Показать неделю</button>
+</form>
+<dl class="report-totals">
+<div><dt>Отработанное время</dt><dd>{{.Minutes}} мин</dd></div>
+<div><dt>Выполненные блоки</dt><dd>{{.StartedBlocks}}</dd></div>
+</dl>
+<p class="hint">Время по плану · Блоки учтены по дате начала</p>
+</section>
+<div class="report-charts">
+<section class="panel">
+<h2>Время по дням · мин</h2>
+<div class="daily-bars">
+{{range .Days}}
+<div title="{{day .Date}} · {{.Minutes}} мин">
+<b>{{.Minutes}}</b>
+<div class="daily-track"><i style="height:calc(100% * {{.Minutes}} / {{$.Report.Peak}})"></i></div>
+<span>{{.Date.Format "02.01"}}</span>
+</div>
+{{end}}
+</div>
+<details><summary>По дням</summary>
+<ul class="list report-list">
+{{range .Days}}
+<li><time datetime="{{.Date.Format "2006-01-02"}}">{{day .Date}}</time><span class="time">{{.Minutes}} мин</span></li>
+{{end}}
+</ul>
+</details>
+</section>
+<section class="panel">
+<h2>Выполнение задач</h2>
+{{if .Due}}
+<div class="completion">
+<div class="completion-ring" style="--pct:{{.Percent}}%"><b>{{.Percent}}%</b></div>
+<div><strong>{{.Completed}} из {{.Due}}</strong><p>завершено</p></div>
+</div>
+<p class="hint">Текущий статус задач со сроком на этой неделе</p>
+{{else}}<p>На эту неделю нет задач со сроком.</p>{{end}}
+</section>
+<section class="panel">
+<h2>Доля времени по категориям</h2>
+{{if .Categories}}
+<div class="category-strip" aria-hidden="true">{{range .Categories}}<i style="width:{{.Percent}}%"></i>{{end}}</div>
+<ul class="category-key">
+{{range .Categories}}<li><span>{{.Name}}</span><small>{{.Minutes}} мин</small><b>{{printf "%.1f" .Percent}}%</b></li>{{end}}
+</ul>
+{{else}}<p>Пока нет выполненных блоков.</p>{{end}}
+</section>
+<section class="panel">
+<h2>По задачам</h2>
+{{if .Tasks}}
+<ul class="list report-list">
+{{range .Tasks}}<li><strong>{{.Title}}</strong><span class="time">{{.Minutes}} мин</span><meter value="{{.Minutes}}" max="{{$.Report.Minutes}}" aria-hidden="true"></meter></li>{{end}}
+</ul>
+{{else}}
+<p>За эту неделю выполненной работы пока нет.</p>
+{{end}}
+</section>
+</div>
+{{end}}
+{{end}}

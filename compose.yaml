@@ -3,8 +3,11 @@ services:
     build:
       context: .
       dockerfile: deploy/docker/Dockerfile
+    environment:
+      TZ: ${TZ:-Europe/Moscow}
+      STUDY_FLOW_GOOGLE_CREDENTIALS: /data/config/credentials.json
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     volumes:
       - study-flow-data:/data
     restart: unless-stopped

@@ -52,7 +52,7 @@ func TestCalendarDisplaysDeadlinesWithoutChangingTasks(t *testing.T) {
 	}
 
 	week := get("/?mode=calendar", `aria-current="page">Календарь</a>`,
-		"25/12/2023 — 31/12/2023", "23:59</time> Прочитать главу",
+		"25/12/2023 — 31/12/2023", "23:59</time>", ">Прочитать главу</a>",
 		`href="/?mode=calendar&amp;view=week&amp;date=2024-01-01"`)
 	if strings.Contains(week, "Начать проект") {
 		t.Fatal("Monday belongs to the next week")
@@ -68,17 +68,17 @@ func TestCalendarDisplaysDeadlinesWithoutChangingTasks(t *testing.T) {
 	}
 	nextWeek := get("/?mode=calendar&view=week&date=2024-01-02", "01/01/2024 — 07/01/2024",
 		`href="/?view=week&amp;date=2024-01-01">Форма</a>`,
-		`href="/?mode=calendar&amp;view=day&amp;date=2024-01-01">Понедельник, 01/01/2024</a>`,
-		"Учёба", "Не хватает 45 мин до дедлайна")
-	for _, absent := range []string{"<form", "value=\"save-task\"", "Прочитать главу", "Сдать проект"} {
+		`href="/?mode=calendar&amp;view=day&amp;date=2024-01-01">Понедельник</a>`,
+		"Учёба", "Не хватает 45 мин до дедлайна", `class="calendar-editor task-preview"`, `aria-label="Изменить задачу"`, `value="remove-task"`)
+	for _, absent := range []string{"Сведения", "value=\"save-task\"", "Прочитать главу", "Сдать проект"} {
 		if strings.Contains(nextWeek, absent) {
 			t.Errorf("calendar should omit %q", absent)
 		}
 	}
 	_, hour, found := strings.Cut(nextWeek, `<tr data-hour="0">`)
 	row, _, closed := strings.Cut(hour, "</tr>")
-	if !found || !closed || !strings.Contains(row, "00:00</time> Начать проект") ||
-		!strings.Contains(row, "00:15</time> Проверить конспект") {
+	if !found || !closed || !hasCalendarTask(row, "00:00", "Начать проект") ||
+		!hasCalendarTask(row, "00:15", "Проверить конспект") {
 		t.Fatal("deadlines in the same hour should be displayed as separate cards in that slot")
 	}
 	day := get("/?mode=calendar&view=day&date=2024-01-01", "Понедельник, 01/01/2024",
@@ -87,10 +87,10 @@ func TestCalendarDisplaysDeadlinesWithoutChangingTasks(t *testing.T) {
 	if headings := strings.Count(day, `scope="col"`); headings != 2 {
 		t.Fatalf("day view has %d column headings, want two", headings)
 	}
-	get("/?mode=calendar&view=today", "Воскресенье, 31/12/2023", "23:59</time> Прочитать главу")
+	get("/?mode=calendar&view=today", "Воскресенье, 31/12/2023", "23:59</time>", ">Прочитать главу</a>")
 	get("/?mode=calendar&view=day&date=2024-01-02", "На этот период дедлайнов нет.")
 	get("/?mode=calendar&view=day&date=2024-02-30", "25/12/2023 — 31/12/2023")
-	get("/?mode=calendar&view=week&date=2024-01-08", "19:15</time> Сдать проект")
+	get("/?mode=calendar&view=week&date=2024-01-08", "19:15</time>", ">Сдать проект</a>")
 
 	change := submitForm(h, "/change?mode=calendar", 5,
 		url.Values{"action": {"remove-window"}, "id": {"1"}})
@@ -111,9 +111,9 @@ func TestTodayInCalendarUsesLocalClock(t *testing.T) {
 	h.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/?mode=calendar&view=today", nil))
 	body := response.Body.String()
 	if response.Code != http.StatusOK || !strings.Contains(body, "Вторник, 01/12/2026") ||
-		!strings.Contains(body, "19:00</time> Подготовить черновик") || strings.Contains(body, "<form") ||
+		!hasCalendarTask(body, "19:00", "Подготовить черновик") || !strings.Contains(body, `class="calendar-editor task-preview"`) || strings.Contains(body, `value="save-task"`) ||
 		strings.Contains(body, "Решить тренировочные задачи") {
-		t.Fatal("calendar should show deadlines on the demo date without mutation controls")
+		t.Fatal("calendar should show deadlines on the demo date with a preview and no open editor")
 	}
 }
 
@@ -194,7 +194,7 @@ func TestCalendarShowsAvailabilityByHour(t *testing.T) {
 	}
 	nextWeek := get("/?mode=calendar&view=week&date=2024-01-01")
 	row(nextWeek, 0, "00:00–00:25", "00:35–00:45")
-	if hour := row(nextWeek, 17, "17:15–18:00"); !strings.Contains(hour, "17:30</time> Проверить план") {
+	if hour := row(nextWeek, 17, "17:15–18:00"); !hasCalendarTask(hour, "17:30", "Проверить план") {
 		t.Fatal("availability and deadline should both appear in the hour")
 	}
 	row(nextWeek, 18, "18:00–19:00")
@@ -299,4 +299,10 @@ func availabilityLabels(cell calendarCell) []string {
 		labels = append(labels, entry.Label)
 	}
 	return labels
+}
+
+func hasCalendarTask(body, clock, title string) bool {
+	_, after, found := strings.Cut(body, clock+"</time>")
+	link, _, closed := strings.Cut(strings.TrimSpace(after), "</a>")
+	return found && closed && strings.HasPrefix(link, `<a class="deadline-edit"`) && strings.HasSuffix(link, ">"+title)
 }

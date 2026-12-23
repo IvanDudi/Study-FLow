@@ -53,7 +53,7 @@ func TestCalendarCreatesAndEditsTasksAndWindows(t *testing.T) {
 	}
 	data := testSnapshot(t, s)
 	taskID := strconv.Itoa(data.tasks[0].ID)
-	get(calendar, http.StatusOK, "23:45</time> Задача &lt;из календаря&gt;", "edit=task&amp;id="+taskID)
+	get(calendar, http.StatusOK, "23:45</time>", ">Задача &lt;из календаря&gt;</a>", "edit=task&amp;id="+taskID)
 	get(calendar+"&edit=task&id="+taskID, http.StatusOK, "Изменить задачу",
 		`value="Задача &lt;из календаря&gt;"`, `value="Учёба"`, `value="31/12/2023 23:45"`,
 		`value="remove-task" formnovalidate onclick="return confirm(`)

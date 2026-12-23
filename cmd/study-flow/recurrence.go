@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strconv"
 	"time"
+
+	"study-flow/internal/planner"
 )
 
 const clockInput = "15:04"
@@ -222,7 +224,7 @@ func (s state) planWithRecurrence(pins []block) plan {
 		for i := range windows {
 			windows[i].End = earlier(windows[i].End, horizon)
 		}
-		result := buildPlanAroundPins(s.now, s.tasks, unworkedWindows(windows, s.history), pins)
+		result := buildPlanAroundPins(s.now, s.tasks, planner.UnworkedWindows(windows, s.history), pins)
 		if horizon.Equal(until) || !slices.ContainsFunc(result.Outcomes, func(row outcome) bool {
 			return row.Missing > 0 && row.Deadline.After(horizon)
 		}) {

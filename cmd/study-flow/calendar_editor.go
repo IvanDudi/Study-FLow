@@ -119,6 +119,7 @@ func openCalendarEditor(query url.Values, state state) (*calendarEditor, error) 
 
 	editor := calendarForm(kind, false)
 	editor.Task.Deadline = selected.Format(dateInput)
+	editor.Task.Minutes = "30"
 	if kind == "window" {
 		editor.Slot = slot
 		editor.Window.Start = selected.Format(dateInput)

@@ -65,15 +65,14 @@ func (s *store) pinBlock(ctx context.Context, tx *sql.Tx, shownAt time.Time, pic
 // Work with the same plan the submitted form used. The live time is also
 // needed to prevent pinning a block that has already started in the meantime.
 func (s *store) stateForShownPlan(ctx context.Context, tx *sql.Tx, shownAt time.Time) (state, time.Time, error) {
-	current, err := readState(ctx, tx)
-	if err != nil {
-		return state{}, time.Time{}, err
-	}
 	now := s.localMinute()
 	if shownAt.IsZero() || shownAt.After(now) {
 		return state{}, time.Time{}, errStale
 	}
-	current.now = shownAt.In(now.Location())
+	current, err := readState(ctx, tx, shownAt.In(time.Local))
+	if err != nil {
+		return state{}, time.Time{}, err
+	}
 	return current, now, nil
 }
 
@@ -98,20 +97,18 @@ func (s *store) writeCheckedChange(ctx context.Context, tx *sql.Tx, revision int
 	if !hasPins {
 		return s.writeChange(ctx, tx, revision, edit)
 	}
-	before, err := readState(ctx, tx)
+	before, err := readState(ctx, tx, s.localMinute())
 	if err != nil {
 		return err
 	}
-	before.now = s.localMinute()
 	_, original := before.resolvePins()
 	if err := s.writeChange(ctx, tx, revision, edit); err != nil {
 		return err
 	}
-	after, err := readState(ctx, tx)
+	after, err := readState(ctx, tx, before.now)
 	if err != nil {
 		return err
 	}
-	after.now = before.now
 	_, updated := after.resolvePins()
 	return checkPinChanges(original, updated)
 }

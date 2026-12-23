@@ -10,3 +10,15 @@ study-flow-google-token.json
 /.local/
 google-token.json
 .idea
+*.sqlite*
+*credentials*.json
+*token*.json
+*client*.json
+.google-token-*
+.env
+.env.*
+*.tmp
+*.bak
+*.test
+*.out
+*~

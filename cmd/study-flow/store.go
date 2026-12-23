@@ -9,6 +9,8 @@ import (
 	"time"
 
 	_ "github.com/mattn/go-sqlite3"
+
+	"study-flow/internal/planner"
 )
 
 const schemaV0 = `
@@ -70,7 +72,7 @@ func (s state) plan() plan {
 	if len(s.weeklyRules) > 0 {
 		result = s.planWithRecurrence(reserved)
 	} else {
-		result = buildPlanAroundPins(s.now, s.tasks, unworkedWindows(s.windows, s.history), reserved)
+		result = buildPlanAroundPins(s.now, s.tasks, planner.UnworkedWindows(s.windows, s.history), reserved)
 	}
 	result.Pins = statuses
 	return result
@@ -157,6 +159,9 @@ func (s *store) initialize(ctx context.Context) error {
 	default:
 		return errors.New("база создана более новой версией Study Flow")
 	}
+	if _, err := tx.ExecContext(ctx, "CREATE INDEX IF NOT EXISTS history_by_end ON history(end_at)"); err != nil {
+		return err
+	}
 	return tx.Commit()
 }
 
@@ -166,11 +171,10 @@ func (s *store) snapshot(ctx context.Context) (state, error) {
 		return state{}, err
 	}
 	defer tx.Rollback()
-	result, err := readState(ctx, tx)
+	result, err := readState(ctx, tx, s.localMinute())
 	if err != nil {
 		return state{}, err
 	}
-	result.now = s.localMinute()
 	// Older completed tasks have no recorded completion order. They follow
 	// newer records, using creation order as a fallback.
 	result.recentTasks, err = readTasks(ctx, tx, `SELECT id, title, deadline, remaining, category
@@ -186,8 +190,8 @@ func (s *store) snapshot(ctx context.Context) (state, error) {
 	return result, tx.Commit()
 }
 
-func readState(ctx context.Context, tx *sql.Tx) (state, error) {
-	var result state
+func readState(ctx context.Context, tx *sql.Tx, now time.Time) (state, error) {
+	result := state{now: now}
 	if err := tx.QueryRowContext(ctx, "SELECT revision FROM settings WHERE id = 1").
 		Scan(&result.revision); err != nil {
 		return state{}, err
@@ -205,17 +209,12 @@ func readState(ctx context.Context, tx *sql.Tx) (state, error) {
 		if err := row.Scan(&id, &start, &end); err != nil {
 			return err
 		}
-		result.windows = append(result.windows, interval{id, time.Unix(start, 0), time.Unix(end, 0)})
+		result.windows = append(result.windows, interval{ID: id, Start: time.Unix(start, 0), End: time.Unix(end, 0)})
 		return nil
 	}); err != nil {
 		return state{}, err
 	}
 
-	result.history, err = readBlocks(ctx, tx,
-		"SELECT title, task_id, start_at, end_at FROM history ORDER BY start_at, id")
-	if err != nil {
-		return state{}, err
-	}
 	if err := readWeekly(ctx, tx, &result); err != nil {
 		return state{}, err
 	}
@@ -223,8 +222,19 @@ func readState(ctx context.Context, tx *sql.Tx) (state, error) {
 	if err != nil {
 		return state{}, err
 	}
-	return result, nil
+	// A pin in progress is validated against its entire original interval.
+	cutoff := now
+	for _, pin := range result.pins {
+		if pin.End.After(now) && pin.Start.Before(cutoff) {
+			cutoff = pin.Start
+		}
+	}
+	result.history, err = readBlocks(ctx, tx, planningHistorySQL, cutoff.Unix())
+	return result, err
 }
+
+const planningHistorySQL = `SELECT title, task_id, start_at, end_at FROM history
+    WHERE end_at > ? ORDER BY start_at, id`
 
 func readTasks(ctx context.Context, tx *sql.Tx, query string) ([]task, error) {
 	var tasks []task
@@ -278,9 +288,7 @@ func (s *store) apply(ctx context.Context, revision int64, edit change) error {
 	defer tx.Rollback()
 
 	// Claim the revision with the first write so concurrent requests cannot both use it.
-	result, err := tx.ExecContext(ctx,
-		"UPDATE settings SET revision = revision + 1 WHERE id = 1 AND revision = ?", revision)
-	if err := requireRow(result, err, errStale); err != nil {
+	if err := claimRevision(ctx, tx, revision); err != nil {
 		return err
 	}
 	if err := s.writeCheckedChange(ctx, tx, revision+1, edit); err != nil {

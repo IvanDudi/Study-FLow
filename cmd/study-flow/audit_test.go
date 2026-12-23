@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"study-flow/internal/planner"
 )
 
 func TestRejectedFormPreservesDraftAndStoredValues(t *testing.T) {
@@ -75,7 +77,7 @@ func TestHistorySubtractionKeepsGapsAcrossUnorderedWindows(t *testing.T) {
 	at := func(minutes int) time.Time { return now.Add(time.Duration(minutes) * time.Minute) }
 	windows := []interval{{Start: at(50), End: at(70)}, {Start: at(0), End: at(20)}, {Start: at(10), End: at(25)}}
 	history := []block{{Start: at(5), End: at(10)}, {Start: at(15), End: at(55)}, {Start: at(60), End: at(62)}}
-	free := unworkedWindows(windows, history)
+	free := planner.UnworkedWindows(windows, history)
 	want := [][2]int{{0, 5}, {10, 15}, {55, 60}, {62, 70}}
 	if len(free) != len(want) {
 		t.Fatalf("wrong number of gaps: %+v", free)
@@ -94,7 +96,7 @@ func TestLocalTimeWindowsKeepTransitionsBeyondExtrapolatedLeapYear(t *testing.T)
 	}
 	from := time.Date(2040, 12, 30, 0, 0, 0, 0, time.UTC)
 	until := time.Date(2041, 7, 1, 0, 0, 0, 0, time.UTC)
-	windows := mergeWindows(localTimeWindows(from, until, loc))
+	windows := planner.MergeWindows(localTimeWindows(from, until, loc))
 	wantEnd := time.Date(2041, 7, 1, 0, 0, 0, 0, loc)
 	if len(windows) != 1 || !windows[0].End.Equal(wantEnd) {
 		t.Fatalf("the interval must use summer time at the end: %+v", windows)

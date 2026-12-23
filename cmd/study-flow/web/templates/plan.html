@@ -1,0 +1,322 @@
+{{define "plan"}}
+{{if .Message}}<div class="panel alert" role="alert">{{.Message}}</div>{{end}}
+<div class="overview">
+<section class="panel balance" aria-label="Сводка плана">
+<div class="ring" title="Доля запланированного времени" style="--share:{{.Coverage}}%"><b>{{.Coverage}}%</b><span>в плане</span></div>
+<div class="stats">
+<div><span>Активные задачи</span><b>{{len .ActiveTasks}}</b></div>
+<div><span>В плане</span><b>{{.Planned}} мин</b></div>
+<div><span>Дефицит</span><b>{{.Missing}} мин</b></div>
+</div>
+<small>{{input .Now}} (UTC{{.Now.Format "-07:00"}})</small>
+</section>
+<details class="panel quick" id="add-task" open>
+<summary>Добавить задачу</summary>
+<form class="form" method="post" action="{{$.ChangeURL}}#add-task">
+<input type="hidden" name="revision" value="{{.Revision}}">
+{{if .AddTask.Message}}<p class="task-form-message bad" role="alert">{{.AddTask.Message}}</p>{{end}}
+{{template "task-fields" .AddTask}}
+<button class="primary" name="action" value="save-task">Добавить</button>
+</form>
+{{template "batch" .}}
+<script src="/web/js/import.js"></script>
+</details>
+</div>
+<noscript><small id="date-format">ДД/ММ/ГГГГ ЧЧ:ММ</small></noscript>
+<div class="grid">
+<div class="stack">
+<section class="panel">
+<h2>Расписание</h2>
+<div class="schedule-toolbar">
+<nav class="schedule-nav" aria-label="Вид расписания">
+<a href="/?view=today"{{if .Schedule.Today}} aria-current="page"{{end}}>Сегодня</a>
+<a href="/"{{if not .Schedule.Today}} aria-current="page"{{end}}>Неделя</a>
+</nav>
+{{if .Schedule.Today}}
+<p class="schedule-period">{{day .Schedule.First}}</p>
+{{else}}
+<p class="schedule-period">{{.Schedule.First.Format "02/01/2006"}} — {{.Schedule.Last.Format "02/01/2006"}}</p>
+{{end}}
+</div>
+{{if not .Schedule.Today}}
+<nav class="schedule-nav week-links" aria-label="Переход между неделями">
+{{if .Schedule.Previous}}<a href="{{.Schedule.Previous}}" aria-label="Предыдущая неделя">‹ Предыдущая</a>{{end}}
+{{if .Schedule.OtherWeek}}<a href="/">Текущая неделя</a>{{end}}
+{{if .Schedule.Next}}<a href="{{.Schedule.Next}}" aria-label="Следующая неделя">Следующая ›</a>{{end}}
+</nav>
+{{end}}
+{{range .Schedule.Days}}
+<div class="schedule-day">
+{{if not $.Schedule.Today}}<h3>{{weekday .Date}}</h3>{{end}}
+<ul class="list">
+{{range .Blocks}}
+<li>
+<span class="time">{{dailySpan .}} · {{.Minutes}} мин</span><strong>{{.Title}}</strong>
+<form class="block-action" method="post" action="{{$.ChangeURL}}">
+<input type="hidden" name="revision" value="{{$.Revision}}">
+{{if .PinID}}
+<small class="pin-status">Закреплён</small>
+<input type="hidden" name="id" value="{{.PinID}}">
+<button name="action" value="unpin-block">Снять закрепление</button>
+{{else}}
+<input type="hidden" name="plan_now" value="{{$.Now.Unix}}">
+<input type="hidden" name="task_id" value="{{.TaskID}}">
+<input type="hidden" name="block_start" value="{{.Original.Start.Unix}}">
+<input type="hidden" name="block_end" value="{{.Original.End.Unix}}">
+<button name="action" value="pin-block">Закрепить</button>
+{{end}}
+</form>
+</li>
+{{end}}
+</ul>
+</div>
+{{else}}
+<p>{{if .Schedule.Today}}На сегодня блоков нет.{{else}}На этой неделе блоков нет.{{end}}</p>
+{{if not .ActiveTasks}}<a class="jump" href="#add-task">＋ Создать задачу</a>{{else if .Missing}}<a class="jump" href="#availability">＋ Выделить время</a>{{end}}
+{{end}}
+{{if .Pins}}
+<details class="pinned-blocks" id="pinned-blocks"{{if or .Message .WeeklyMessage .HasPinIssues}} open{{end}}>
+<summary>Закреплённые блоки</summary>
+<ul class="list">
+{{range .Pins}}
+<li>
+<span class="time">{{input .Start}} – {{input .End}}</span>
+<strong>{{.Title}}</strong>
+{{if .Issue}}<small class="bad">{{.Issue}}</small>{{end}}
+<form class="block-action" method="post" action="{{$.ChangeURL}}">
+<input type="hidden" name="revision" value="{{$.Revision}}">
+<input type="hidden" name="id" value="{{.PinID}}">
+<button name="action" value="unpin-block">Снять закрепление</button>
+</form>
+</li>
+{{end}}
+</ul>
+</details>
+{{end}}
+{{with .Schedule.NextBlock}}
+<form class="complete" method="post" action="{{$.ChangeURL}}">
+<input type="hidden" name="revision" value="{{$.Revision}}">
+<input type="hidden" name="plan_now" value="{{$.Now.Unix}}">
+<small id="next-block">{{span .}} · {{.Title}}</small>
+<button class="primary" name="action" value="complete" aria-describedby="next-block">Выполнить ближайший блок</button>
+</form>
+{{end}}
+</section>
+<section class="panel history-panel">
+<h2>История выполнения</h2>
+{{if .History}}<p class="hint">Время блоков по плану</p>{{end}}
+{{if .CompletedTasks}}
+<h3>Завершённые задачи</h3>
+<ul class="list">
+{{range .CompletedTasks}}
+<li><strong>{{.Title}}</strong>{{if .Category}}<small>{{.Category}}</small>{{end}}</li>
+{{end}}
+</ul>
+<h3>Выполненные блоки</h3>
+{{end}}
+<ul class="list">
+{{range .History}}
+<li><span class="time">{{span .}} · {{.Minutes}} мин</span><strong>{{.Title}}</strong></li>
+{{else}}<li>Выполненных блоков пока нет.</li>{{end}}
+</ul>
+</section>
+</div>
+<div class="stack">
+<section class="panel" id="tasks">
+<h2>Задачи</h2>
+{{if .Imported}}<p class="notice" role="status">Добавлено задач · {{.Imported}}</p>{{end}}
+<ul class="list">
+{{range .ActiveTasks}}
+<li class="compact-row">
+<details class="record"{{if and (eq $.FailedAction "save-task") (eq $.FailedEditID .ID)}} open{{end}}>
+<summary>
+<strong>{{.Title}}</strong>
+<time title="Дедлайн · {{input .Deadline}}">{{.Deadline.Format "02.01 15:04"}}</time>
+<span class="duration{{if .Missing}} shortage{{end}}" title="{{if .Overdue}}Просрочено{{else if .Missing}}Не хватает {{.Missing}} мин{{else}}Запланировано целиком{{end}}">{{.Remaining}} мин</span>
+</summary>
+{{if .Category}}<small>{{.Category}}</small>{{end}}
+<progress class="planned" max="{{.Remaining}}" value="{{.Planned}}" aria-label="Запланировано минут для задачи {{.Title}}"></progress>
+<small class="task-status">
+<span>Срок {{date .Deadline}}</span>
+{{template "task-status" .}}
+</small>
+{{if .Missing}}
+<details class="deficit-detail">
+<summary>Почему не хватает времени</summary>
+<small>Осталось {{.Remaining}} мин · Запланировано {{.Planned}} мин · Дефицит {{.Missing}} мин</small>
+{{if .Overdue}}
+<small>Дедлайн уже наступил.</small>
+{{else}}
+{{with index $.DeficitReasons .ID}}
+{{if .Automatic}}<small>Блоки других задач до дедлайна · {{.Automatic}} мин</small>{{end}}
+{{if .Pinned}}<small>Закреплённые блоки других задач до дедлайна · {{.Pinned}} мин</small>{{end}}
+{{if .WithoutOtherTasks}}<small>Даже без блоков других задач не хватило бы {{.WithoutOtherTasks}} мин.</small>{{end}}
+{{end}}
+{{end}}
+</details>
+{{end}}
+<details{{if and (eq $.FailedAction "save-task") (eq $.FailedEditID .ID)}} open{{end}}>
+<summary>Изменить задачу</summary>
+<form class="form" method="post" action="{{$.ChangeURL}}">
+<input type="hidden" name="revision" value="{{$.Revision}}">
+<input type="hidden" name="id" value="{{.ID}}">
+{{if and (eq $.FailedAction "save-task") (eq $.FailedEditID .ID)}}
+{{template "task-fields" $.EditTask}}
+{{else}}
+{{template "task-fields" (taskFields .)}}
+{{end}}
+<button name="action" value="save-task">Сохранить задачу</button>
+</form>
+</details>
+</details>
+<form class="row-delete" method="post" action="{{$.ChangeURL}}#tasks">
+<input type="hidden" name="revision" value="{{$.Revision}}">
+<input type="hidden" name="id" value="{{.ID}}">
+{{template "remove-task-button"}}
+</form>
+</li>
+{{else}}<li>Активных задач пока нет.</li>{{end}}
+</ul>
+{{if or .ActiveTasks .Preview.Message}}
+<details class="edit" id="plan-preview"{{if or .Preview.Result .Preview.Message}} open{{end}}>
+<summary>Пробный пересчёт</summary>
+<p class="hint">Сравни дефицит без сохранения изменений.</p>
+{{if .Preview.Message}}<p class="hint bad" role="alert">{{.Preview.Message}}</p>{{end}}
+{{if .ActiveTasks}}
+<details class="preview-scenario"{{if eq .Preview.Action "window"}} open{{end}}>
+<summary>Добавить свободное окно</summary>
+<form class="form" method="post" action="{{.PreviewURL}}">
+<input type="hidden" name="revision" value="{{.Revision}}">
+<input type="hidden" name="scenario" value="window">
+{{template "window-fields" .Preview.Window}}
+<button>Рассчитать с новым окном</button>
+</form>
+</details>
+<details class="preview-scenario"{{if eq .Preview.Action "deadline"}} open{{end}}>
+<summary>Перенести дедлайн</summary>
+<form class="form" method="post" action="{{.PreviewURL}}">
+<input type="hidden" name="revision" value="{{.Revision}}">
+<input type="hidden" name="scenario" value="deadline">
+<label class="field name">Задача
+<select name="task_id" required>
+<option value="">Выбери задачу</option>
+{{range .ActiveTasks}}<option value="{{.ID}}"{{if eq .ID $.Preview.TaskID}} selected{{end}}>{{.Title}} · {{input .Deadline}}</option>{{end}}
+</select>
+</label>
+<div class="date-field field"><label>Новый дедлайн <input required type="text" name="deadline" placeholder="ДД/ММ/ГГГГ ЧЧ:ММ" maxlength="16" aria-describedby="date-format" data-calendar value="{{.Preview.Deadline}}"></label></div>
+<button>Рассчитать с новым дедлайном</button>
+</form>
+</details>
+{{end}}
+{{with .Preview.Result}}
+<section class="preview-result" aria-labelledby="preview-result-heading">
+<h3 id="preview-result-heading">Сравнение с текущим планом</h3>
+<p>Общий дефицит до и после · {{.Before}} → {{.After}} мин</p>
+{{if not .Changed}}<p>Дефицит и просрочка по задачам остались прежними.</p>{{end}}
+{{if .Rows}}
+<ul class="list">
+{{range .Rows}}
+<li>
+<strong>{{.Before.Title}}</strong>
+{{if not (.Before.Deadline.Equal .After.Deadline)}}<small>Дедлайн · {{input .Before.Deadline}} → {{input .After.Deadline}}</small>{{end}}
+<small>Запланировано · {{.Before.Planned}} → {{.After.Planned}} мин</small>
+<small>Дефицит · {{.Before.Missing}} → {{.After.Missing}} мин</small>
+{{if .After.Overdue}}
+<small class="bad">{{if .Before.Overdue}}Просрочена в обоих планах{{else}}Будет просрочена в пробном плане{{end}}</small>
+{{else if .Before.Overdue}}
+<small>Просрочка исчезнет</small>
+{{end}}
+</li>
+{{end}}
+</ul>
+{{end}}
+</section>
+{{end}}
+</details>
+{{end}}
+</section>
+<section class="panel" id="availability">
+<h2>Свободное время</h2>
+{{if .Windows}}<div class="window-list">
+{{range .Windows}}
+<details class="record"{{if and (eq $.FailedAction "save-window") (eq $.FailedEditID .ID)}} open{{end}}>
+<summary title="{{input .Start}} — {{input .End}}">
+<strong>{{.Start.Format "02.01"}}</strong>
+<time>{{.Start.Format "15:04"}}–{{if ne (.Start.Format "2006-01-02") (.End.Format "2006-01-02")}}{{.End.Format "02.01"}} {{end}}{{.End.Format "15:04"}}</time>
+</summary>
+<form class="form edit" method="post" action="{{$.ChangeURL}}">
+<input type="hidden" name="revision" value="{{$.Revision}}">
+<input type="hidden" name="id" value="{{.ID}}">
+{{if and (eq $.FailedAction "save-window") (eq $.FailedEditID .ID)}}
+{{template "window-fields" $.EditWindow}}
+{{else}}
+{{template "window-fields" (windowFields .)}}
+{{end}}
+<button name="action" value="save-window">Сохранить интервал</button>
+<button class="trash" aria-label="Удалить интервал" name="action" value="remove-window" formnovalidate onclick="return confirm('Удалить интервал?')">{{template "trash-icon"}}</button>
+</form>
+</details>
+{{end}}
+</div>{{end}}
+<details class="edit"{{if and (eq .FailedAction "save-window") (not .FailedEditID)}} open{{end}}>
+<summary>Добавить интервал</summary>
+<form class="form" method="post" action="{{$.ChangeURL}}">
+<input type="hidden" name="revision" value="{{.Revision}}">
+{{template "window-fields" .AddWindow}}
+<button name="action" value="save-window">Добавить</button>
+</form>
+</details>
+<div id="weekly-windows" class="edit">
+<h3 class="weekly-heading">Еженедельные окна</h3>
+{{if .WeeklyMessage}}<p class="bad" role="alert">{{.WeeklyMessage}}</p>{{end}}
+
+<p class="hint" id="weekly-date-format">Местное время · ЧЧ:ММ</p>
+{{range .Weekly}}
+<details class="weekly-series" id="weekly-{{.ID}}"{{if or .SeriesOpen .OccurrenceOpen}} open{{end}}>
+<summary>{{.Label}}</summary>
+<details{{if .SeriesOpen}} open{{end}}>
+<summary>Вся серия</summary>
+<form class="form" method="post" action="{{$.ChangeURL}}#weekly-windows">
+<input type="hidden" name="revision" value="{{$.Revision}}">
+<input type="hidden" name="id" value="{{.ID}}">
+{{template "weekly-fields" .Draft}}
+<button name="action" value="save-weekly">Сохранить серию</button>
+<button class="trash" aria-label="Удалить серию" name="action" value="remove-weekly" formnovalidate onclick="return confirm('Удалить серию и её исключения?')">{{template "trash-icon"}}</button>
+</form>
+</details>
+<details{{if .OccurrenceOpen}} open{{end}}>
+<summary>Только этот день</summary>
+<form class="form" method="post" action="{{$.ChangeURL}}#weekly-windows">
+<input type="hidden" name="revision" value="{{$.Revision}}">
+<input type="hidden" name="id" value="{{.ID}}">
+<div class="date-field field name"><label>Дата окна по серии <input required type="text" name="occurrence_date" placeholder="ДД/ММ/ГГГГ" maxlength="10" aria-describedby="weekly-date-format" data-calendar="date" value="{{civilDate .Date}}"></label></div>
+<p class="task-form-message">Для переноса укажи новые начало и конец. Для отмены или восстановления нужна дата окна по серии.</p>
+{{template "window-fields" .Window}}
+<button name="action" value="move-occurrence">Перенести окно</button>
+<button name="action" value="skip-occurrence" formnovalidate>Отменить окно</button>
+<button name="action" value="restore-occurrence" formnovalidate>Восстановить по серии</button>
+</form>
+</details>
+{{if .Exceptions}}
+<ul class="list">
+{{range .Exceptions}}
+<li><a href="{{weeklyURL $.FormURL .RuleID .Date}}">{{civilDate .Date}}</a>
+<small>{{if .Cancelled}}Окно отменено{{else}}Перенесено на {{input .Window.Start}} — {{input .Window.End}}{{end}}</small></li>
+{{end}}
+</ul>
+{{end}}
+</details>
+{{end}}
+<details class="weekly-series"{{if .NewWeeklyOpen}} open{{end}}>
+<summary>Добавить еженедельное окно</summary>
+<form class="form" method="post" action="{{$.ChangeURL}}#weekly-windows">
+<input type="hidden" name="revision" value="{{$.Revision}}">
+{{template "weekly-fields" .NewWeekly}}
+<button name="action" value="save-weekly">Добавить серию</button>
+</form>
+</details>
+</div>
+</section>
+</div>
+</div>
+{{end}}

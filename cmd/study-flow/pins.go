@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"slices"
 	"time"
+
+	"study-flow/internal/planner"
 )
 
 type pinStatus struct {
@@ -54,7 +56,7 @@ func (s state) pinFitsAvailability(pin block) bool {
 	from := earlier(startDay, endDay).AddDate(0, 0, -1)
 	until := later(startDay, endDay).AddDate(0, 0, 2)
 	windows := s.calendarAvailability(from, until)
-	for _, window := range mergeWindows(unworkedWindows(windows, s.history)) {
+	for _, window := range planner.MergeWindows(planner.UnworkedWindows(windows, s.history)) {
 		if !pin.Start.Before(window.Start) && !pin.End.After(window.End) {
 			return true
 		}
@@ -79,7 +81,7 @@ func buildPlanAroundPins(now time.Time, tasks []task, availability []interval, p
 	for i := range work {
 		work[i].Remaining -= minutes[work[i].ID]
 	}
-	result := buildPlan(now, work, unworkedWindows(availability, pins))
+	result := buildPlan(now, work, planner.UnworkedWindows(availability, pins))
 	for i := range result.Outcomes {
 		row := &result.Outcomes[i]
 		row.Remaining += minutes[row.ID]

@@ -2,6 +2,7 @@ FROM golang:1.26-bookworm AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
+COPY internal/ ./internal/
 COPY cmd/study-flow/ ./cmd/study-flow/
 RUN CGO_ENABLED=1 go build -o /out/study-flow ./cmd/study-flow
 
@@ -24,3 +25,6 @@ VOLUME ["/data"]
 EXPOSE 8080
 
 CMD ["/app/study-flow", "-host", "0.0.0.0", "-port", "8080", "-db", "/data/my-plan.db"]
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
+    CMD bash -ec 'exec 3<>/dev/tcp/127.0.0.1/8080; printf "GET /healthz HTTP/1.0\r\n\r\n" >&3; read -r proto code rest <&3; test "$code" = 204'

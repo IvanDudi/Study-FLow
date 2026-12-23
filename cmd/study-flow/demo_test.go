@@ -315,7 +315,18 @@ func openTestStore(t *testing.T, path string, seed bool) *store {
 
 func testSnapshot(t *testing.T, s *store) state {
 	t.Helper()
-	data, err := s.snapshot(context.Background())
+	ctx := context.Background()
+	data, err := s.snapshot(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Persistence assertions inspect the full archive, including expired blocks.
+	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	data.history, err = readBlocks(ctx, tx, "SELECT title, task_id, start_at, end_at FROM history ORDER BY start_at, id")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -331,7 +342,7 @@ func TestOverlapAndEqualDeadlines(t *testing.T) {
 		{ID: 3, Title: "Overdue", Deadline: now, Remaining: 10},
 		{ID: 4, Title: "Complete", Deadline: at(45)},
 	}
-	windows := []interval{{1, at(15), at(60)}, {2, at(-15), at(30)}}
+	windows := []interval{{ID: 1, Start: at(15), End: at(60)}, {ID: 2, Start: at(-15), End: at(30)}}
 	result := buildPlan(now, tasks, windows)
 	if len(result.Blocks) != 2 {
 		t.Fatalf("unexpected blocks: %v", result.Blocks)

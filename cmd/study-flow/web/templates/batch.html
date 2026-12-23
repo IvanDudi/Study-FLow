@@ -1,0 +1,15 @@
+{{define "batch"}}
+<details class="batch"{{if .Batch}} open{{end}}>
+<summary>Вставить список или открыть .txt</summary>
+<form method="post" action="/import/list" class="form" id="list-form">
+<input type="hidden" name="revision" value="{{.Revision}}">
+<label class="name field">По одной задаче на строку
+<textarea required name="titles" rows="5" maxlength="16000" placeholder="Решить задачи по физике&#10;Прочитать главу 4&#10;Сделать презентацию">{{if .Batch}}{{.Batch.Titles}}{{end}}</textarea></label>
+<div class="line-tools"><output aria-live="polite">До 50 задач</output><label class="file" hidden>Открыть .txt<input type="file" accept=".txt,text/plain"></label></div>
+<label class="field name">Категория <input name="category" maxlength="80" placeholder="Необязательно" value="{{if .Batch}}{{.Batch.Category}}{{else}}{{.AddTask.Category}}{{end}}"></label>
+<div class="date-field field name"><label>Общий дедлайн <input required name="deadline" data-calendar value="{{if .Batch}}{{.Batch.Deadline}}{{else}}{{.AddTask.Deadline}}{{end}}"></label></div>
+<label class="field">Минут на задачу <input type="number" required name="minutes" min="1" max="100000" value="{{if .Batch}}{{.Batch.Minutes}}{{else}}{{.AddTask.Minutes}}{{end}}"></label>
+<button class="primary">Добавить в план</button>
+</form>
+</details>
+{{end}}

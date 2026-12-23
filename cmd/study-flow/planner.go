@@ -3,6 +3,8 @@ package main
 import (
 	"slices"
 	"time"
+
+	"study-flow/internal/planner"
 )
 
 type task struct {
@@ -13,27 +15,8 @@ type task struct {
 	Category  string
 }
 
-type interval struct {
-	ID         int
-	Start, End time.Time
-}
-
-type block struct {
-	Title      string
-	TaskID     int
-	Start, End time.Time
-	PinID      int
-}
-
-func (b block) Minutes() int {
-	return int(b.End.Sub(b.Start) / time.Minute)
-}
-
-// Attribute each whole minute to the part where it finishes. Splitting
-// at a historical time-zone boundary with seconds must preserve the total.
-func (b block) minutesInPart(start, end time.Time) int {
-	return int(end.Sub(b.Start)/time.Minute - start.Sub(b.Start)/time.Minute)
-}
+type interval = planner.Interval
+type block = planner.Block
 
 type outcome struct {
 	task
@@ -47,25 +30,8 @@ type plan struct {
 	Pins     []pinStatus
 }
 
-func mergeWindows(availability []interval) []interval {
-	windows := slices.Clone(availability)
-	slices.SortFunc(windows, func(a, b interval) int { return a.Start.Compare(b.Start) })
-	merged := windows[:0]
-	for _, window := range windows {
-		if !window.Start.Before(window.End) {
-			continue
-		}
-		if n := len(merged); n > 0 && !window.Start.After(merged[n-1].End) {
-			merged[n-1].End = later(merged[n-1].End, window.End)
-			continue
-		}
-		merged = append(merged, window)
-	}
-	return merged
-}
-
 func buildPlan(now time.Time, tasks []task, availability []interval) plan {
-	free := mergeWindows(availability)
+	free := planner.MergeWindows(availability)
 	first := 0
 	for first < len(free) && !free[first].End.After(now) {
 		first++
@@ -101,38 +67,4 @@ func buildPlan(now time.Time, tasks []task, availability []interval) plan {
 		result.Outcomes = append(result.Outcomes, row)
 	}
 	return result
-}
-
-// A completed block still occupies its original time on later recalculations.
-func unworkedWindows(availability []interval, history []block) []interval {
-	if len(history) == 0 {
-		return availability
-	}
-	var available []interval
-	first := 0
-	for _, window := range mergeWindows(availability) {
-		start := window.Start
-		for first < len(history) {
-			done := history[first]
-			if !done.End.After(start) {
-				first++
-				continue
-			}
-			if !done.Start.Before(window.End) {
-				break
-			}
-			if done.Start.After(start) {
-				available = append(available, interval{Start: start, End: done.Start})
-			}
-			start = done.End
-			if !start.Before(window.End) {
-				break
-			}
-			first++
-		}
-		if start.Before(window.End) {
-			available = append(available, interval{Start: start, End: window.End})
-		}
-	}
-	return available
 }

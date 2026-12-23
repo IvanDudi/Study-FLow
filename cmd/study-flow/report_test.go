@@ -120,3 +120,20 @@ func TestReportSplitsBlockWhenClockReturnsToPreviousDay(t *testing.T) {
 		t.Fatalf("the time spans two disjoint pieces of each date: %+v", report)
 	}
 }
+
+func TestReportShares(t *testing.T) {
+	s := openTestStore(t, filepath.Join(t.TempDir(), "shares.db"), false)
+	s.now = fixtureClock
+	start := s.localMinute().Unix()
+	_, err := s.db.Exec(`
+	INSERT INTO tasks(title, deadline, remaining, category) VALUES ('A',?1,0,'Math'),('B',?1,10,''),('C',?1+864000,20,'Math');
+	INSERT INTO history(task_id,title,start_at,end_at) VALUES (1,'A',?1,?1+1800),(9,'Deleted',?1+1800,?1+2400)`, start, start)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := s.weeklyReport(context.Background(), nil)
+	if err != nil || r.Percent != 50 || r.Due != 2 || len(r.Categories) != 2 ||
+		r.Categories[0].Name != "Math" || r.Categories[0].Percent != 75 || r.Categories[1].Percent != 25 {
+		t.Fatalf("report: %+v, error: %v", r, err)
+	}
+}

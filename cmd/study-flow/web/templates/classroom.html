@@ -1,0 +1,71 @@
+{{define "classroom-import"}}
+<h1>Импорт из Classroom</h1>
+{{if .Message}}<p class="panel alert" role="alert">{{.Message}}</p>{{end}}
+<section class="panel import-panel">
+<h2>Google Classroom</h2>
+{{with .Classroom}}
+{{if .Notice}}<p role="status" class="notice">{{.Notice}}</p>{{end}}
+{{if not .Configured}}
+<span class="badge">Не настроено</span>
+<p class="hint">Для входа нужен файл OAuth от Google.</p>
+<details class="setup">
+<summary>Настроить в Docker</summary>
+<ol>
+<li>Включи <a href="https://console.cloud.google.com/apis/library/classroom.googleapis.com" target="_blank" rel="noreferrer">Classroom API</a>.</li>
+<li>Создай <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noreferrer">OAuth-клиент</a> типа Desktop app. Сохрани JSON как <code>credentials.json</code> в домашней папке.</li>
+<li>Из папки проекта выполни в терминале
+<pre><code>bash deploy/docker/classroom.sh ~/credentials.json</code></pre></li>
+</ol>
+<a href="/classroom">Проверить подключение →</a>
+</details>
+{{else if not .Connected}}
+<span class="badge">Готово к входу</span>
+<p class="hint">Только чтение курсов и заданий</p>
+<form id="classroom-connect" method="post" action="/classroom/connect"><button class="primary">Подключить Google Classroom</button></form>
+<script src="/web/js/classroom.js"></script>
+{{else}}
+{{if .Courses}}
+<form class="form import-controls" method="get" action="/classroom">
+<label class="field">Курс
+<select name="course" required>
+<option value="">Выбери курс</option>
+{{range .Courses}}<option value="{{.ID}}"{{if eq .ID $.Classroom.Course}} selected{{end}}>{{.Name}}</option>{{end}}
+</select>
+</label>
+<label><input type="checkbox" name="submitted" value="1"{{if .ShowSubmitted}} checked{{end}}> Показать сданные</label>
+<button>{{if .Course}}Обновить список{{else}}Показать задания{{end}}</button>
+</form>
+{{if .Course}}
+{{if .Hidden}}<p class="hint">Сданных заданий скрыто · {{.Hidden}}</p>{{end}}
+{{if .Rows}}<input type="search" hidden id="work-search" placeholder="Найти задание" aria-label="Найти задание">{{end}}
+<ul class="list assignments">
+{{range .Rows}}
+<li>
+<strong>{{.Title}}</strong>
+<small>{{if .Deadline.IsZero}}Без дедлайна{{else}}Дедлайн · {{input .Deadline}}{{end}}{{if .Submitted}} · Сдано{{end}}</small>
+{{if .Imported}}<small class="badge">Уже в плане</small>
+{{if not .PlanDeadline.IsZero}}<small class="bad">В личном плане другой дедлайн · {{input .PlanDeadline}}</small>{{end}}
+{{else}}
+<form class="form" method="post" action="/classroom/import">
+<input type="hidden" name="course" value="{{$.Classroom.Course}}">
+<input type="hidden" name="work" value="{{.ID}}">
+{{if $.Classroom.ShowSubmitted}}<input type="hidden" name="submitted" value="1">{{end}}
+{{if .Deadline.IsZero}}
+<div class="date-field field name"><label>Мой дедлайн <input required name="deadline" data-calendar value="{{$.AddTask.Deadline}}"></label></div>
+{{end}}
+<label class="field">Минут <input required type="number" name="minutes" min="1" max="100000" value="30"></label>
+<button class="primary">Добавить в план</button>
+</form>
+{{end}}
+</li>
+{{else}}<li>Нет заданий для показа.</li>{{end}}
+</ul>
+<p hidden id="no-matches">Ничего не найдено</p>
+{{end}}
+{{else}}<p>{{if $.Message}}<a href="/classroom">Повторить загрузку</a>{{else}}Нет активных курсов для студента.{{end}}</p>{{end}}
+<form class="import-controls" method="post" action="/classroom/disconnect"><button>Отключить аккаунт</button></form>
+{{end}}
+{{end}}
+</section>
+<script src="/web/js/import.js"></script>
+{{end}}
