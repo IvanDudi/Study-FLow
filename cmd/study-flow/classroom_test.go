@@ -19,6 +19,40 @@ type classroomTransport func(*http.Request) (*http.Response, error)
 
 func (call classroomTransport) RoundTrip(r *http.Request) (*http.Response, error) { return call(r) }
 
+func TestDesktopClassroomSetup(t *testing.T) {
+	bin, config := t.TempDir(), filepath.Join(t.TempDir(), "study-flow")
+	if client, err := discoverClassroomClient(bin, config, 8080); err != nil || client != nil {
+		t.Fatalf("unexpected client without configuration: %v", err)
+	}
+	writeClient := func(dir, id string) {
+		t.Helper()
+		data := []byte(`{"installed":{"client_id":"` + id + `","client_secret":"example"}}`)
+		if err := os.WriteFile(filepath.Join(dir, "credentials.json"), data, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeClient(bin, "desktop")
+	client, err := discoverClassroomClient(bin, config, 8181)
+	if err != nil || client == nil || client.ID != "desktop" || client.Redirect != "http://127.0.0.1:8181" {
+		t.Fatalf("desktop client discovery failed: %v", err)
+	}
+	if err := client.saveSession("refresh", "session"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(bin, "study-flow-google-token.json")); !os.IsNotExist(err) {
+		t.Fatal("session stored in distribution directory")
+	}
+	reopened, err := discoverClassroomClient(bin, config, 8181)
+	if err != nil || reopened == nil || reopened.token.Refresh != "refresh" || reopened.session != "session" {
+		t.Fatalf("session not restored: %v", err)
+	}
+	writeClient(config, "personal")
+	personal, err := discoverClassroomClient(bin, config, 8181)
+	if err != nil || personal == nil || personal.ID != "personal" {
+		t.Fatalf("personal client override failed: %v", err)
+	}
+}
+
 func TestClassroomConnectAndImport(t *testing.T) {
 	s := openTestStore(t, filepath.Join(t.TempDir(), "classroom.db"), false)
 	const origin = "http://127.0.0.1:8080"
@@ -137,11 +171,11 @@ func TestClassroomConnectAndImport(t *testing.T) {
 		t.Fatal("assignment with a local deadline was not imported")
 	}
 	send("POST", "/classroom/disconnect", session, nil)
-	expectPreviewResponse(t, send("GET", "/classroom?course=12", session, nil), 200, "Подключить Google Classroom")
+	expectPreviewResponse(t, send("GET", "/classroom?course=12", session, nil), 200, "Войти через Google", `id="classroom-connect"`)
 
 	start = send("POST", "/classroom/connect?popup=1", nil, nil)
 	link, err = url.Parse(start.Header().Get("Location"))
-	if err != nil || start.Code != 303 || link.Host != "accounts.google.com" {
+	if err != nil || start.Code != 303 || link.Host != "accounts.google.com" || !strings.Contains(link.Query().Get("prompt"), "select_account") {
 		t.Fatalf("bad popup connect result: %d %v", start.Code, link)
 	}
 	challenge = link.Query().Get("code_challenge")

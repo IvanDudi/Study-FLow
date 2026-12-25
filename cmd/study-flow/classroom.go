@@ -24,6 +24,8 @@ const classroomSessionCookie = "study_flow_classroom"
 const classroomPendingCookie = "study_flow_google_pending"
 
 type classroomClient struct {
+	// In the web build Google Identity Services supplies a short-lived access token.
+	browserAccess        func() string
 	ID, Secret, Redirect string
 	http                 *http.Client
 	mu                   sync.Mutex
@@ -66,10 +68,42 @@ func (work classroomWork) deadline() time.Time {
 	return time.Date(d.Year, time.Month(d.Month), d.Day, hour, minute, 0, 0, time.UTC).In(time.Local)
 }
 
+// A desktop distribution can include its OAuth client beside the executable.
+// Keep personal sessions in the user's configuration directory.
+func desktopClassroomClient(port int) (*classroomClient, error) {
+	if path := os.Getenv("STUDY_FLOW_GOOGLE_CREDENTIALS"); path != "" {
+		return loadClassroomClient(path, port)
+	}
+	executable, err := os.Executable()
+	if err != nil {
+		return nil, err
+	}
+	config, err := os.UserConfigDir()
+	if err != nil {
+		return nil, err
+	}
+	return discoverClassroomClient(filepath.Dir(executable), filepath.Join(config, "study-flow"), port)
+}
+
+func discoverClassroomClient(binDir, configDir string, port int) (*classroomClient, error) {
+	tokenPath := filepath.Join(configDir, "study-flow-google-token.json")
+	for _, dir := range []string{configDir, binDir} {
+		client, err := readClassroomClient(filepath.Join(dir, "credentials.json"), tokenPath, port)
+		if !errors.Is(err, os.ErrNotExist) {
+			return client, err
+		}
+	}
+	return nil, nil
+}
+
 func loadClassroomClient(path string, port int) (*classroomClient, error) {
 	if path == "" {
 		return nil, nil
 	}
+	return readClassroomClient(path, filepath.Join(filepath.Dir(path), "study-flow-google-token.json"), port)
+}
+
+func readClassroomClient(path, tokenPath string, port int) (*classroomClient, error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
@@ -87,7 +121,6 @@ func loadClassroomClient(path string, port int) (*classroomClient, error) {
 		return nil, errors.New("требуется файл OAuth-клиента Google типа Desktop app")
 	}
 	// Google redirects back to the app's existing loopback listener.
-	tokenPath := filepath.Join(filepath.Dir(path), "study-flow-google-token.json")
 	c := &classroomClient{ID: config.Installed.ID, Secret: config.Installed.Secret, tokenPath: tokenPath,
 		Redirect: fmt.Sprintf("http://127.0.0.1:%d", port),
 		http: &http.Client{Timeout: 8 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
@@ -247,6 +280,9 @@ func (c *classroomClient) exchange(ctx context.Context, fields url.Values) (goog
 }
 
 func (c *classroomClient) access(r *http.Request) (string, error) {
+	if c.browserAccess != nil {
+		return c.browserAccess(), nil
+	}
 	cookie, err := r.Cookie(classroomSessionCookie)
 	if err != nil {
 		return "", nil

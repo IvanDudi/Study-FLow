@@ -52,7 +52,10 @@
           event.clientY < rect.top || event.clientY > rect.bottom) preview.close();
     });
   }
-  if (updates.length) setInterval(() => updates.forEach(update => update()), 1000);
+  if (updates.length) {
+    const timer = setInterval(() => updates.forEach(update => update()), 1000);
+    window.studyView?.signal.addEventListener("abort", () => clearInterval(timer));
+  }
   const editor = document.querySelector("#calendar-editor");
   if (editor && typeof editor.showModal === "function") {
     editor.removeAttribute("open");

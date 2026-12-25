@@ -65,5 +65,5 @@
     });
   }
   expandTarget();
-  window.addEventListener("hashchange", expandTarget);
+  window.addEventListener("hashchange", expandTarget, {signal: window.studyView?.signal});
 })();

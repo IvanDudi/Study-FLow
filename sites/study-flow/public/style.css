@@ -1,0 +1,85 @@
+:root {
+  font: 100%/1.55 system-ui, sans-serif;
+  color: #172f25;
+  background: #f3f5ef;
+  --green: #16533d;
+  --rule: #ccd7cb;
+}
+* { box-sizing: border-box }
+body, h1, h2, h3, p, ol { margin: 0 }
+.wrap { width: min(1120px, 90%); margin: auto }
+a { color: var(--green); text-underline-offset: .24em; font-weight: 600 }
+a:hover { text-decoration-thickness: 2px }
+:focus-visible { outline: 3px solid #ba6200; outline-offset: 4px }
+header { background: white; border-bottom: 1px solid var(--rule) }
+.bar, nav, .row { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem 1.65rem }
+.bar, .row { justify-content: space-between }
+.bar { padding-block: 1.2rem }
+.bar a { text-decoration: none }
+.bar a:hover { text-decoration: underline }
+.brand { font-size: 1.5rem; letter-spacing: -.05em; font-weight: 800; color: #222833 }
+.brand span { color: #166658 }
+section { padding-block: clamp(2.5rem, 6vw, 5rem) }
+.intro { display: grid; grid-template-columns: 1.1fr 1fr; gap: 5%; align-items: center }
+h1, h2, h3 { line-height: 1.1; text-wrap: balance }
+h1 { font-size: clamp(2.55rem, 5.2vw, 4.65rem); letter-spacing: -.065em }
+h2 { font-size: clamp(1.7rem, 3.2vw, 2.45rem); letter-spacing: -.045em }
+h3 { font-size: 1.26rem; letter-spacing: -.025em }
+p { color: #42584f; max-width: 67ch; margin-top: .9rem }
+.lead { font-size: clamp(1.12rem, 1.6vw, 1.28rem); max-width: 43ch; margin: 1.4rem 0 2rem }
+.action { display: inline-block; padding: .87rem 1.3rem; background: var(--green); color: white; text-decoration: none; border-radius: .8rem }
+.action:hover { background: #256246 }
+.demo { background: #173e30; color: white; padding: clamp(1.25rem, 3vw, 2.4rem); border-radius: 1.6rem; font-variant-numeric: tabular-nums }
+.demo h2 { font-size: 1.6rem }
+.demo span, .demo p { color: #daebdf }
+.schedule { margin-block: 1.8rem; display: grid; gap: .4rem }
+.schedule div { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .8rem; padding: 1.15rem; background: #b3e597; border-radius: .85rem; color: #173e30 }
+.schedule div + div { background: #fce0ac }
+.schedule span { color: inherit; white-space: nowrap }
+output { font-weight: 700 }
+input { width: 100%; accent-color: #b3e597; min-height: 2rem; cursor: pointer; margin: .4rem 0 0 }
+.demo p { margin: 0; min-height: 3.1em }
+.steps, footer { border-block: 1px solid var(--rule) }
+.steps ol { padding: 0; margin: 2.1rem 0 1.5rem; list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 2rem }
+#start p { margin-bottom: 1.25rem }
+details { max-width: 70ch; border-top: 1px solid var(--rule) }
+summary { padding: 1rem 0; font-weight: 650; color: var(--green); cursor: pointer }
+pre { background: #e2ebdf; padding: 1rem; border-radius: .7rem; white-space: pre-wrap }
+code { overflow-wrap: anywhere }
+.policy { max-width: 46rem; padding-block: 3rem 5rem }
+.policy h1 { font-size: clamp(1.9rem, 5vw, 3rem); overflow-wrap: anywhere; hyphens: auto }
+.policy h2 { font-size: 1.5rem; margin-top: 2.1rem }
+.policy ul, .policy ol { padding-left: 1.4rem; margin-top: .9rem }
+.policy li + li { margin-top: .75rem }
+.back { display: inline-block; margin-top: 2rem }
+@media (max-width: 850px) {
+  .intro, .steps ol { grid-template-columns: 1fr; gap: 2rem }
+  .intro br { display: none }
+  nav { gap: .5rem 1.2rem }
+  .demo p { min-height: auto }
+}
+@media (max-width: 480px) {
+  .schedule div { grid-template-columns: 1fr auto; gap: .2rem; padding: .9rem }
+  .schedule strong { grid-row: 2; grid-column: span 2 }
+}
+
+.planner { padding-block: 2rem 5rem }
+.planner h1 { font-size: clamp(2.4rem, 5vw, 3.4rem) }
+.planner h2 { font-size: 1.55rem }
+.planner section { padding: clamp(1rem, 3vw, 1.65rem); background: white; border: 1px solid var(--rule); border-radius: 1.3rem; min-width: 0 }
+.editors { display: grid; gap: 1rem; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-block: 1.5rem 1rem }
+.planner form { display: grid; gap: .75rem; margin-top: 1.25rem }
+.planner label { display: grid; gap: .25rem; font-weight: 600 }
+.planner input, .planner button { min-width: 0; font: inherit; border-radius: .65rem; padding: .65rem; border: 1px solid var(--rule) }
+.planner input { width: 100%; color: inherit; background: white; margin: 0; cursor: text; font-weight: 400 }
+.planner button { cursor: pointer; font-weight: 600 }
+.planner button:not(.action) { background: #eef4ed; color: var(--green) }
+.planner ul, .agenda ol { list-style: none; padding: 0; margin: 0 }
+.planner li { border-top: 1px solid var(--rule); display: flex; justify-content: space-between; align-items: center; gap: .65rem; margin-top: 1rem; padding-top: 1rem; overflow-wrap: anywhere }
+.planner li strong { display: block; color: #983b12 }
+.planner li button { flex-shrink: 0 }
+@media (max-width: 720px) { .editors { grid-template-columns: 1fr } }
+
+#start .action { margin-top: 1.5rem }
+#start details { max-width: 76ch }
+.demo input[type=range] { width: 100% }

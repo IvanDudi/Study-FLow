@@ -47,7 +47,7 @@
 {{end}}
 {{range .Schedule.Days}}
 <div class="schedule-day">
-{{if not $.Schedule.Today}}<h3>{{weekday .Date}}</h3>{{end}}
+{{if not $.Schedule.Today}}<h3>{{day .Date}}</h3>{{end}}
 <ul class="list">
 {{range .Blocks}}
 <li>

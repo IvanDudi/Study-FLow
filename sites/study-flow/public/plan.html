@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Учебный план · Study Flow</title>
+  <link rel="stylesheet" href="./web/css/style.css">
+  <link rel="stylesheet" href="./web/css/dashboard.css">
+  <link rel="stylesheet" href="./planner.css">
+  <script defer src="./google.js"></script>
+  <script defer src="./plan.js"></script>
+</head>
+<body>
+  <div id="shell">
+    <main class="wrap loading" role="status">
+      <h1>Study <span>Flow</span></h1>
+      <p>Открываем учебный план…</p>
+      <progress aria-label="Загрузка планировщика"></progress>
+    </main>
+  </div>
+  <div id="busy" hidden role="status">Обновляем план…</div>
+  <aside id="failure" hidden role="alert">
+    <p></p><button type="button" onclick="location.reload()">Перезагрузить</button>
+  </aside>
+  <footer class="wrap site-footer">
+    <p>План сохраняется в этом браузере. Для переноса на другое устройство скачай копию.</p>
+    <div>
+      <button id="backup" type="button" disabled>Скачать план</button>
+      <button id="restore" type="button" disabled>Загрузить план</button>
+      <input type="file" id="database" accept=".db,.sqlite,.sqlite3" hidden>
+      <a href="./">О Study Flow</a>
+      <a href="./privacy.html">Конфиденциальность</a>
+    </div>
+  </footer>
+</body>
+</html>

@@ -3,26 +3,30 @@
 {{if .Message}}<p class="panel alert" role="alert">{{.Message}}</p>{{end}}
 <section class="panel import-panel">
 <h2>Google Classroom</h2>
+{{if browser}}<p class="hint"><a href="/privacy.html" target="_blank" rel="noreferrer">Политика конфиденциальности</a> · Доступ действует до истечения сессии или закрытия вкладки.</p>{{end}}
 {{with .Classroom}}
 {{if .Notice}}<p role="status" class="notice">{{.Notice}}</p>{{end}}
-{{if not .Configured}}
-<span class="badge">Не настроено</span>
-<p class="hint">Для входа нужен файл OAuth от Google.</p>
+{{if and browser (not .Configured)}}
+<p class="hint">Для входа нужен веб-клиент Google Classroom. Владелец сайта может добавить его в настройках подключения.</p>
+<details class="setup"><summary>Подключить веб-клиент Google</summary>
+<p>Создай OAuth-клиент типа Web application и добавь в Authorized JavaScript origins адрес <code id="site-origin"></code>.</p>
+<form id="client-setup" class="form"><label>Публичный Client ID<input name="client" required autocomplete="off" placeholder="…apps.googleusercontent.com"></label><button class="primary">Сохранить в браузере</button></form>
+</details>
+{{else if not .Configured}}
+<p class="hint">В этой сборке ещё не настроен вход через Google. Попроси автора сборки подключить Google Classroom.</p>
 <details class="setup">
-<summary>Настроить в Docker</summary>
+<summary>Настройка для автора сборки</summary>
 <ol>
-<li>Включи <a href="https://console.cloud.google.com/apis/library/classroom.googleapis.com" target="_blank" rel="noreferrer">Classroom API</a>.</li>
-<li>Создай <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noreferrer">OAuth-клиент</a> типа Desktop app. Сохрани JSON как <code>credentials.json</code> в домашней папке.</li>
-<li>Из папки проекта выполни в терминале
-<pre><code>bash deploy/docker/classroom.sh ~/credentials.json</code></pre></li>
+<li>Включи <a href="https://console.cloud.google.com/apis/library/classroom.googleapis.com" target="_blank" rel="noreferrer">Classroom API</a> и создай <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noreferrer">OAuth-клиент</a> типа Desktop app.</li>
+<li>Сохрани JSON под именем <code>credentials.json</code> рядом с исполняемым файлом Study Flow и перезапусти приложение.</li>
+<li>Для Docker выполни в папке проекта <pre><code>bash deploy/docker/classroom.sh ~/credentials.json</code></pre></li>
 </ol>
 <a href="/classroom">Проверить подключение →</a>
 </details>
 {{else if not .Connected}}
-<span class="badge">Готово к входу</span>
-<p class="hint">Только чтение курсов и заданий</p>
-<form id="classroom-connect" method="post" action="/classroom/connect"><button class="primary">Подключить Google Classroom</button></form>
-<script src="/web/js/classroom.js"></script>
+<p class="hint">Выбери аккаунт Google, с которым учишься в Classroom. Study Flow запросит доступ на чтение курсов и заданий.</p>
+<form id="classroom-connect" method="post" action="/classroom/connect"><button class="primary" type="submit">Войти через Google</button></form>
+{{if not browser}}<script src="/web/js/classroom.js"></script>{{end}}
 {{else}}
 {{if .Courses}}
 <form class="form import-controls" method="get" action="/classroom">

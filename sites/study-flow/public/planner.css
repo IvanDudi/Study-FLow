@@ -1,0 +1,21 @@
+.brand { color: inherit; text-decoration: none }
+.loading { padding-top: 15vh; text-align: center }
+.loading span { color: #166658 }
+.loading progress { width: min(320px, 85%); accent-color: #166658 }
+#busy, #failure { position: fixed; bottom: 1.3rem; left: 50%; transform: translateX(-50%); z-index: 20; padding: 1rem 1.4rem; width: min(90vw, 460px); border-radius: 16px; background: #193e31; color: white; text-align: center; box-shadow: 0 6px 24px #0e38252b }
+#failure p { color: white; margin-bottom: .8rem; overflow-wrap: anywhere }
+.site-footer { padding-block: 0 3rem; font-size: 1rem }
+.site-footer p { padding-block: 1rem; border-top: 1px solid #879d9466 }
+.site-footer div { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1rem }
+.site-footer a, .import-panel a { color: #175c45; text-underline-offset: .22em; font-weight: 600 }
+body[data-theme="dark"] :is(.site-footer a,.import-panel a) { color: #b3e597 }
+#client-setup input { width: 100%; margin-top: .5rem }
+#site-origin { overflow-wrap: anywhere }
+.brand:focus-visible { outline: 2px solid currentColor }
+@media (max-width: 520px) {
+  .site-footer div { display: grid; grid-template-columns: 1fr 1fr }
+  .site-footer button { padding: .6rem }
+  .site-footer a { grid-column: 1/-1 }
+  .mode-nav { width: 100%; display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: .25rem }
+  .mode-nav a { justify-content: center; padding-inline: .1rem; font-size: .875rem }
+}

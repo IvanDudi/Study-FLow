@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Study Flow · Учебный планировщик</title>
+  <meta name="description" content="Study Flow распределяет задания по свободным часам до дедлайна. Добавляй задачи вручную или импортируй их из Google Classroom.">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./example.js"></script>
+</head>
+<body>
+  <header><div class="wrap bar">
+    <a class="brand" href="./">Study <span>Flow</span></a>
+    <nav aria-label="О приложении">
+      <a href="#classroom">Google Classroom</a>
+      <a href="./plan.html?mode=calendar">Календарь</a>
+      <a href="./privacy.html">Конфиденциальность</a>
+    </nav>
+  </div></header>
+  <main class="wrap">
+    <section class="intro">
+      <div>
+        <h1>Что успеешь <br>до дедлайна?</h1>
+        <p class="lead">Укажи задачи, сроки и свободные часы. Study Flow составит расписание и покажет, где стоит выделить ещё немного времени.</p>
+        <a class="action" href="./plan.html">Открыть учебный план</a>
+        <p>Работает прямо в браузере. Задачи и расписание сохраняются на этом устройстве.</p>
+      </div>
+      <section class="demo" aria-label="Пример расчёта на вечер">
+        <div class="row"><h2>План на вечер</h2><span>Пример</span></div>
+        <div class="schedule">
+          <div><time>17:00</time><strong>Задачи по физике</strong><span>45 мин</span></div>
+          <div><time>17:45</time><strong>Эссе по истории</strong><span id="essay">30 мин</span></div>
+        </div>
+        <label class="row" for="duration">Свободное время <output id="available" for="duration">75 мин</output></label>
+        <input id="duration" type="range" min="60" max="120" step="5" value="75">
+        <p id="result" aria-live="polite">Чтобы закончить эссе, нужно ещё 30 минут.</p>
+      </section>
+    </section>
+    <section class="steps" id="classroom">
+      <h2>Из Google Classroom в расписание</h2>
+      <ol>
+        <li><h3>Выбери аккаунт</h3><p>Открой <a href="./plan.html?page=classroom">«Импорт»</a> и нажми «Войти через Google», если подключение настроено. Разреши чтение курсов и заданий. Этот шаг можно пропустить и добавить задачи вручную.</p></li>
+        <li><h3>Добавь задание</h3><p>Открой курс и выбери работу. Укажи, сколько минут понадобится. Если преподаватель не назначил срок, задай его сам.</p></li>
+        <li><h3>Выдели время</h3><p>Добавь свободные часы в календаре. Study Flow первым поставит задание с ближайшим сроком. Удобный блок можно закрепить.</p></li>
+      </ol>
+      <a href="./privacy.html">Какие данные читает и сохраняет Study Flow</a>
+    </section>
+    <section id="start">
+      <h2>Как работать с планом</h2>
+      <details open>
+        <summary>Составить расписание на неделю</summary>
+        <p>Открой <a href="./plan.html">форму</a>. Введи задачи по одной или вставь целый список. Добавь свободное время на конкретную дату или на каждую неделю. Закрепи удобные блоки, чтобы они остались на месте при пересчёте.</p>
+      </details>
+      <details>
+        <summary>Проверить дедлайны и нехватку времени</summary>
+        <p>В <a href="./plan.html?mode=calendar">календаре</a> выбери нужный день и час, чтобы добавить задание или свободное окно. Если времени мало, в форме открой пробный пересчёт и посмотри, как изменится план после переноса срока.</p>
+      </details>
+      <details>
+        <summary>Посмотреть, сколько времени ушло на учёбу</summary>
+        <p>Нажимай «Выполнить ближайший блок» в расписании. <a href="./plan.html?page=report">Отчёт</a> покажет минуты по дням, предметам и задачам за выбранную неделю.</p>
+      </details>
+      <details>
+        <summary>Перенести план с компьютера или телефона</summary>
+        <p>Внизу планировщика нажми «Скачать план». На другом устройстве нажми «Загрузить план» и выбери эту копию. Загрузка заменит текущий план в браузере. Перед заменой сохрани копию, если хочешь вернуться к прежним данным.</p>
+        <p>Для переноса из приложения на компьютере сначала останови его и выбери копию своей базы SQLite с расширением .db. После переноса каждая версия хранит изменения отдельно.</p>
+      </details>
+      <a class="action" href="./plan.html">Открыть учебный план</a>
+    </section>
+  </main>
+  <footer class="wrap bar"><a class="brand" href="./">Study <span>Flow</span></a><a href="./privacy.html">Политика конфиденциальности</a></footer>
+</body>
+</html>

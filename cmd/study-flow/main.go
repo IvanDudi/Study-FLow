@@ -2,16 +2,13 @@ package main
 
 import (
 	"bytes"
-	"context"
 	"embed"
 	"errors"
-	"flag"
-	"fmt"
 	"html/template"
 	"log"
 	"net/http"
 	"net/url"
-	"os"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -195,6 +192,7 @@ func (s *store) handler() http.Handler {
 		return days[t.Weekday()]
 	}
 	view := template.Must(template.New("index.html").Funcs(template.FuncMap{
+		"browser": func() bool { return runtime.GOOS == "js" },
 		"input":   func(t time.Time) string { return t.Format(dateInput) },
 		"weekday": weekday,
 		"day":     func(t time.Time) string { return weekday(t) + ", " + t.Format(dateOnly) },
@@ -210,7 +208,7 @@ func (s *store) handler() http.Handler {
 			return b.Start.Format(dateInput) + "–" + b.End.Format(endFormat)
 		},
 		"dailySpan":    dailySpan,
-		"taskFields":   func(row outcome) taskDraft { return taskFields(row.task) },
+		"taskFields":   func(row outcome) taskDraft { return taskFields(row.Task) },
 		"windowFields": windowFields,
 		"weeklyURL":    weeklyFormURL,
 		"civilDate":    showCivilDate,
@@ -462,38 +460,3 @@ func (s *store) handler() http.Handler {
 }
 
 const defaultDatabasePath = "my-plan.db"
-
-func main() {
-	port := flag.Int("port", 8080, "локальный порт сервера")
-	host := flag.String("host", "127.0.0.1", "адрес прослушивания сервера")
-	dbPath := flag.String("db", defaultDatabasePath, "путь к личной базе SQLite")
-	flag.Parse()
-	if *port < 1 || *port > 65535 {
-		log.Fatal("Порт должен быть в диапазоне 1–65535")
-	}
-	if strings.TrimSpace(*host) == "" {
-		log.Fatal("Адрес прослушивания не может быть пустым")
-	}
-	s, err := openStore(context.Background(), *dbPath)
-	if err != nil {
-		log.Fatalf("Не удалось открыть базу %q: %v", *dbPath, err)
-	}
-	s.classroom, err = loadClassroomClient(os.Getenv("STUDY_FLOW_GOOGLE_CREDENTIALS"), *port)
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		log.Printf("Google Classroom: %v", err)
-	}
-	server := &http.Server{
-		Addr:              fmt.Sprintf("%s:%d", *host, *port),
-		Handler:           s.handler(),
-		ReadHeaderTimeout: 5 * time.Second,
-		ReadTimeout:       10 * time.Second,
-		WriteTimeout:      10 * time.Second,
-		IdleTimeout:       30 * time.Second,
-	}
-	log.Printf("Study Flow — http://%s", server.Addr)
-	err = server.ListenAndServe()
-	if closeErr := s.db.Close(); closeErr != nil {
-		log.Printf("SQLite: %v", closeErr)
-	}
-	log.Fatal(err)
-}

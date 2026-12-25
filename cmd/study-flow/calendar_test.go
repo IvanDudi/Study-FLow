@@ -135,7 +135,7 @@ func TestCalendarDateLimitsAndLocalSlots(t *testing.T) {
 	now := time.Date(2024, 1, 1, 0, 0, 0, 0, loc)
 	deadline := time.Date(2023, 12, 31, 18, 45, 0, 0, time.UTC)
 	view := buildCalendar(scheduleSelection{calendar: true, today: true}, now,
-		[]outcome{{task: task{Deadline: deadline, Remaining: 15}}}, nil)
+		[]outcome{{Task: task{Deadline: deadline, Remaining: 15}}}, nil)
 	if slot := view.Hours[0].Cells[0].Deadlines; len(slot) != 1 || slot[0].Deadline.Format(dateInput) != "01/01/2024 00:15" {
 		t.Fatalf("deadline should appear in the local day and hour: %v", slot)
 	}
